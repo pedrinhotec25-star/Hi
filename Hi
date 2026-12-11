@@ -1,9 +1,8 @@
 --========================================================
--- ENTITY TRACKER V10 FINAL
+-- ENTITY TRACKER V11
+-- REAL-TIME RADAR
 -- Infinite Detection | 150 Stud Proximity
--- Mobile Optimized | Linear Corridor Radar
--- Update Rate: 20 Hz
--- LocalScript - StarterPlayer > StarterPlayerScripts
+-- RenderStepped | Mobile Optimized
 --========================================================
 
 local Players = game:GetService("Players")
@@ -17,16 +16,14 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local UPDATE_RATE = 0.05
-local RADAR_RANGE = 150
 local PROXIMITY_DISTANCE = 150
-local MAX_DISTANCE = math.huge
+local RADAR_RANGE = 150
+local SPEED_REFRESH = 0.1
 
 local PURPLE = Color3.fromRGB(12, 0, 65)
 local CYAN = Color3.fromRGB(0, 235, 255)
 local WHITE = Color3.fromRGB(255, 255, 255)
 local ORANGE = Color3.fromRGB(255, 130, 0)
-
 local BLACK = Color3.fromRGB(0, 0, 0)
 local RED = Color3.fromRGB(255, 0, 0)
 local GREEN = Color3.fromRGB(0, 255, 0)
@@ -36,14 +33,12 @@ local GREEN = Color3.fromRGB(0, 255, 0)
 --========================================================
 
 local COLORS = {
-
-    -- A ENTITIES
-    a15 = Color3.fromRGB(0, 100, 255),
-    a35 = Color3.fromRGB(0, 255, 80),
+    a15 = Color3.fromRGB(0,100,255),
+    a35 = Color3.fromRGB(0,255,80),
     a60 = RED,
     a80 = GREEN,
-    a100 = Color3.fromRGB(150, 0, 255),
-    a120 = Color3.fromRGB(255, 255, 0),
+    a100 = Color3.fromRGB(150,0,255),
+    a120 = Color3.fromRGB(255,255,0),
     a150 = CYAN,
     a173 = ORANGE,
     a183 = ORANGE,
@@ -51,86 +46,77 @@ local COLORS = {
     a221 = "RAINBOW",
     a245 = "GREEN_CYAN",
     a258 = ORANGE,
-    a278 = Color3.fromRGB(150, 0, 255),
+    a278 = Color3.fromRGB(150,0,255),
     a300 = "RAINBOW",
     a332 = CYAN,
     a350 = "RAINBOW",
     a404 = "BLINK_RED_BLUE",
 
-    -- X ENTITIES
     x15 = CYAN,
-    x35 = Color3.fromRGB(150, 0, 255),
-    x60 = Color3.fromRGB(255, 255, 0),
+    x35 = Color3.fromRGB(150,0,255),
+    x60 = Color3.fromRGB(255,255,0),
     x100 = GREEN,
     x120 = RED,
     x150 = RED,
     x173 = "RAINBOW",
     x245 = ORANGE,
 
-    -- SPECIAL X ENTITIES
     xx15 = RED,
     xx35 = CYAN,
-    xx60 = Color3.fromRGB(255, 255, 0),
+    xx60 = Color3.fromRGB(255,255,0),
     xx173 = "RAINBOW",
     xxx173 = "RAINBOW",
     xxxx173 = "RAINBOW",
     xxxxx173 = "RAINBOW",
     xxxxxx173 = "RAINBOW",
 
-    -- E ENTITIES
-    e1 = Color3.fromRGB(255, 230, 0),
+    e1 = Color3.fromRGB(255,230,0),
     e22 = ORANGE,
     e35 = RED,
     e42 = WHITE,
-    e50 = Color3.fromRGB(255, 70, 200),
+    e50 = Color3.fromRGB(255,70,200),
     e60 = "BLINK_PINK_RED_BLACK",
-    e80 = Color3.fromRGB(255, 220, 0),
+    e80 = Color3.fromRGB(255,220,0),
     e100 = BLACK,
     e113 = CYAN,
     e127 = "RAINBOW",
-    e142 = Color3.fromRGB(150, 0, 255),
+    e142 = Color3.fromRGB(150,0,255),
     e144 = "GREEN_WHITE",
     e200 = WHITE,
 
-    -- OTHER ENTITIES
     xe1 = CYAN,
-    dg1 = Color3.fromRGB(255, 80, 220),
+    dg1 = Color3.fromRGB(255,80,220),
     ha1 = GREEN,
     cha1 = GREEN,
     bm1 = RED,
 
-    -- V ENTITIES
     v5 = "RAINBOW",
     v27 = BLACK,
-    v35 = Color3.fromRGB(150, 0, 255),
+    v35 = Color3.fromRGB(150,0,255),
     v50 = "RAINBOW",
     v75 = ORANGE,
-    v95 = Color3.fromRGB(0, 80, 255),
+    v95 = Color3.fromRGB(0,80,255),
     v115 = RED,
     v130 = CYAN,
-    v183 = Color3.fromRGB(0, 80, 255),
+    v183 = Color3.fromRGB(0,80,255),
     v258 = GREEN,
-    v315 = Color3.fromRGB(255, 80, 180),
+    v315 = Color3.fromRGB(255,80,180),
     v358 = RED,
     v200 = BLACK,
     v245 = CYAN,
     v333 = CYAN,
-    v377 = Color3.fromRGB(150, 0, 255),
+    v377 = Color3.fromRGB(150,0,255),
     v400 = ORANGE,
     v300 = WHITE,
 
-    -- VX ENTITIES
     vx5 = "RAINBOW",
     vx130 = ORANGE,
-
-    -- VXX ENTITIES
     vxx5 = "RAINBOW",
 
-    -- S ENTITIES
     s15 = BLACK,
     s25 = ORANGE,
     s45 = RED,
-    s60 = Color3.fromRGB(150, 0, 255),
+    s60 = Color3.fromRGB(150,0,255),
     s90 = "BLACK_WHITE",
     s120 = ORANGE,
     s130 = GREEN,
@@ -140,7 +126,6 @@ local COLORS = {
     s200 = "RED_BLACK",
     s275 = "RAINBOW",
 
-    -- XS ENTITIES
     xs275 = "RAINBOW_BLACK_BLINK"
 }
 
@@ -153,22 +138,14 @@ local function NormalizeName(name)
 end
 
 local function GetColor(name)
-
     local color = COLORS[NormalizeName(name)]
     local clock = os.clock()
 
     if color == "RAINBOW" then
-
-        return Color3.fromHSV(
-            (clock * 0.35) % 1,
-            1,
-            1
-        )
+        return Color3.fromHSV((clock * 0.35) % 1, 1, 1)
 
     elseif color == "GREEN_CYAN" then
-
         local pulse = (math.sin(clock * 4) + 1) / 2
-
         return Color3.fromRGB(
             0,
             180 + math.floor(pulse * 75),
@@ -176,73 +153,42 @@ local function GetColor(name)
         )
 
     elseif color == "BLINK_RED_BLUE" then
-
-        if math.floor(clock * 4) % 2 == 0 then
-            return RED
-        end
-
-        return Color3.fromRGB(0, 80, 255)
+        return math.floor(clock * 4) % 2 == 0
+            and RED or Color3.fromRGB(0,80,255)
 
     elseif color == "BLINK_PINK_RED_BLACK" then
-
         local phase = math.floor(clock * 5) % 3
-
         if phase == 0 then
-            return Color3.fromRGB(255, 70, 200)
+            return Color3.fromRGB(255,70,200)
         elseif phase == 1 then
             return RED
         end
-
         return BLACK
 
     elseif color == "GREEN_WHITE" then
-
-        if math.floor(clock * 3) % 2 == 0 then
-            return Color3.fromRGB(0, 255, 80)
-        end
-
-        return WHITE
+        return math.floor(clock * 3) % 2 == 0
+            and GREEN or WHITE
 
     elseif color == "BLACK_WHITE" then
-
-        if math.floor(clock * 3) % 2 == 0 then
-            return BLACK
-        end
-
-        return WHITE
+        return math.floor(clock * 3) % 2 == 0
+            and BLACK or WHITE
 
     elseif color == "ORANGE_CYAN" then
-
-        if math.floor(clock * 3) % 2 == 0 then
-            return ORANGE
-        end
-
-        return CYAN
+        return math.floor(clock * 3) % 2 == 0
+            and ORANGE or CYAN
 
     elseif color == "RED_BLACK" then
-
-        if math.floor(clock * 4) % 2 == 0 then
-            return RED
-        end
-
-        return BLACK
+        return math.floor(clock * 4) % 2 == 0
+            and RED or BLACK
 
     elseif color == "RAINBOW_BLACK_BLINK" then
-
         if math.floor(clock * 5) % 2 == 0 then
-
-            return Color3.fromHSV(
-                (clock * 0.35) % 1,
-                1,
-                1
-            )
-
+            return Color3.fromHSV((clock * 0.35) % 1, 1, 1)
         end
-
         return BLACK
     end
 
-    return color or Color3.fromRGB(180, 180, 180)
+    return color or Color3.fromRGB(180,180,180)
 end
 
 --========================================================
@@ -250,7 +196,6 @@ end
 --========================================================
 
 local function IsEntityName(name)
-
     local n = NormalizeName(name)
 
     return n:match("^a%d+$")
@@ -276,18 +221,12 @@ local function IsEntityName(name)
 end
 
 local function GetRoot(object)
-
     if object:IsA("BasePart") then
         return object
-    end
-
-    if object:IsA("Model") then
-
+    elseif object:IsA("Model") then
         return object.PrimaryPart
             or object:FindFirstChildWhichIsA("BasePart", true)
-
     end
-
     return nil
 end
 
@@ -298,34 +237,27 @@ end
 local EntityCache = {}
 
 local function RegisterObject(object)
-
     if not IsEntityName(object.Name) then
         return
     end
 
     local root = GetRoot(object)
 
-    EntityCache[object] = {
-        Object = object,
-        Root = root,
-        Name = object.Name
-    }
-end
-
-local function RegisterObjectAndAncestors(object)
-
-    local current = object
-
-    while current and current ~= workspace do
-
-        RegisterObject(current)
-
-        current = current.Parent
+    if root then
+        EntityCache[object] = {
+            Root = root,
+            Name = object.Name
+        }
     end
 end
 
-local function UnregisterObject(object)
-    EntityCache[object] = nil
+local function RegisterObjectAndAncestors(object)
+    local current = object
+
+    while current and current ~= workspace do
+        RegisterObject(current)
+        current = current.Parent
+    end
 end
 
 for _, object in ipairs(workspace:GetDescendants()) do
@@ -333,60 +265,43 @@ for _, object in ipairs(workspace:GetDescendants()) do
 end
 
 workspace.DescendantAdded:Connect(RegisterObjectAndAncestors)
-workspace.DescendantRemoving:Connect(UnregisterObject)
+
+workspace.DescendantRemoving:Connect(function(object)
+    EntityCache[object] = nil
+end)
 
 --========================================================
--- GUI SETUP
+-- GUI
 --========================================================
 
-local oldGui = PlayerGui:FindFirstChild("EntityTrackerV10")
-
+local oldGui = PlayerGui:FindFirstChild("EntityTrackerV11")
 if oldGui then
     oldGui:Destroy()
 end
 
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "EntityTrackerV10"
+Gui.Name = "EntityTrackerV11"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Gui.Parent = PlayerGui
 
---========================================================
--- MAIN FRAME
---========================================================
-
 local Main = Instance.new("Frame")
-Main.Name = "Main"
-Main.Size = UDim2.fromOffset(620, 500)
-Main.Position = UDim2.new(0.5, -310, 0.5, -250)
+Main.Size = UDim2.fromOffset(620,500)
+Main.Position = UDim2.new(0.5,-310,0.5,-250)
 Main.BackgroundTransparency = 1
-Main.BorderSizePixel = 0
 Main.Parent = Gui
 
-local UIScale = Instance.new("UIScale")
-UIScale.Parent = Main
-
-local SizeConstraint = Instance.new("UISizeConstraint")
-SizeConstraint.MinSize = Vector2.new(280, 300)
-SizeConstraint.MaxSize = Vector2.new(720, 650)
-SizeConstraint.Parent = Main
+local Scale = Instance.new("UIScale")
+Scale.Parent = Main
 
 local function UpdateScale()
-
     local camera = workspace.CurrentCamera
-
-    if not camera then
-        return
-    end
+    if not camera then return end
 
     local viewport = camera.ViewportSize
-
-    UIScale.Scale = math.clamp(
-        math.min(
-            viewport.X / 640,
-            viewport.Y / 520
-        ),
+    Scale.Scale = math.clamp(
+        math.min(viewport.X / 640, viewport.Y / 520),
         0.45,
         1
     )
@@ -394,62 +309,39 @@ end
 
 UpdateScale()
 
-local cameraConnection
-
-local function ConnectCamera()
-
-    if cameraConnection then
-        cameraConnection:Disconnect()
-    end
-
-    local camera = workspace.CurrentCamera
-
-    if camera then
-
-        cameraConnection =
-            camera:GetPropertyChangedSignal("ViewportSize"):Connect(UpdateScale)
-
-        UpdateScale()
-    end
-end
-
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(ConnectCamera)
-ConnectCamera()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(UpdateScale)
 
 --========================================================
 -- PANEL CREATION
 --========================================================
 
 local function CreatePanel(name, position, size)
-
     local panel = Instance.new("Frame")
-
     panel.Name = name
     panel.Position = position
     panel.Size = size
     panel.BackgroundColor3 = PURPLE
     panel.BorderSizePixel = 0
     panel.Parent = Main
-
     return panel
 end
 
 local SidePanel = CreatePanel(
     "SidePanel",
-    UDim2.fromOffset(0, 0),
-    UDim2.fromOffset(120, 350)
+    UDim2.fromOffset(0,0),
+    UDim2.fromOffset(120,350)
 )
 
 local ActivePanel = CreatePanel(
-    "ActiveEntitiesPanel",
-    UDim2.fromOffset(135, 0),
-    UDim2.fromOffset(485, 350)
+    "ActivePanel",
+    UDim2.fromOffset(135,0),
+    UDim2.fromOffset(485,350)
 )
 
 local RadarPanel = CreatePanel(
     "RadarPanel",
-    UDim2.fromOffset(0, 365),
-    UDim2.fromOffset(620, 135)
+    UDim2.fromOffset(0,365),
+    UDim2.fromOffset(620,135)
 )
 
 --========================================================
@@ -457,20 +349,20 @@ local RadarPanel = CreatePanel(
 --========================================================
 
 local DragButton = Instance.new("TextButton")
-DragButton.Size = UDim2.new(1, -10, 0, 48)
-DragButton.Position = UDim2.fromOffset(5, 5)
+DragButton.Size = UDim2.new(1,-10,0,48)
+DragButton.Position = UDim2.fromOffset(5,5)
 DragButton.BackgroundTransparency = 1
-DragButton.Text = "ENTITY V10"
+DragButton.Text = "ENTITY V11"
 DragButton.TextColor3 = CYAN
 DragButton.TextSize = 18
 DragButton.Font = Enum.Font.GothamBold
 DragButton.Parent = SidePanel
 
 local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -10, 0, 55)
-Status.Position = UDim2.fromOffset(5, 65)
+Status.Size = UDim2.new(1,-10,0,55)
+Status.Position = UDim2.fromOffset(5,65)
 Status.BackgroundTransparency = 1
-Status.Text = "SYSTEM ONLINE"
+Status.Text = "REAL-TIME ONLINE"
 Status.TextColor3 = WHITE
 Status.TextSize = 11
 Status.Font = Enum.Font.GothamBold
@@ -478,9 +370,9 @@ Status.TextWrapped = true
 Status.Parent = SidePanel
 
 local Minimize = Instance.new("TextButton")
-Minimize.Size = UDim2.new(1, -12, 0, 42)
-Minimize.Position = UDim2.new(0, 6, 1, -50)
-Minimize.BackgroundColor3 = Color3.fromRGB(25, 10, 100)
+Minimize.Size = UDim2.new(1,-12,0,42)
+Minimize.Position = UDim2.new(0,6,1,-50)
+Minimize.BackgroundColor3 = Color3.fromRGB(25,10,100)
 Minimize.Text = "MINIMIZE"
 Minimize.TextColor3 = WHITE
 Minimize.TextSize = 11
@@ -488,12 +380,12 @@ Minimize.Font = Enum.Font.GothamBold
 Minimize.Parent = SidePanel
 
 --========================================================
--- ACTIVE ENTITIES PANEL
+-- ACTIVE ENTITIES
 --========================================================
 
 local ActiveTitle = Instance.new("TextLabel")
-ActiveTitle.Size = UDim2.new(1, -12, 0, 35)
-ActiveTitle.Position = UDim2.fromOffset(6, 5)
+ActiveTitle.Size = UDim2.new(1,-12,0,35)
+ActiveTitle.Position = UDim2.fromOffset(6,5)
 ActiveTitle.BackgroundTransparency = 1
 ActiveTitle.Text = "ENTIDADES ATIVAS"
 ActiveTitle.TextColor3 = WHITE
@@ -502,8 +394,8 @@ ActiveTitle.Font = Enum.Font.GothamBold
 ActiveTitle.Parent = ActivePanel
 
 local Count = Instance.new("TextLabel")
-Count.Size = UDim2.new(1, -12, 0, 22)
-Count.Position = UDim2.fromOffset(6, 42)
+Count.Size = UDim2.new(1,-12,0,22)
+Count.Position = UDim2.fromOffset(6,42)
 Count.BackgroundTransparency = 1
 Count.Text = "0 entidades"
 Count.TextColor3 = CYAN
@@ -512,63 +404,58 @@ Count.Font = Enum.Font.GothamBold
 Count.Parent = ActivePanel
 
 local EntityList = Instance.new("ScrollingFrame")
-EntityList.Size = UDim2.new(1, -12, 1, -75)
-EntityList.Position = UDim2.fromOffset(6, 70)
+EntityList.Size = UDim2.new(1,-12,1,-75)
+EntityList.Position = UDim2.fromOffset(6,70)
 EntityList.BackgroundTransparency = 1
 EntityList.BorderSizePixel = 0
 EntityList.ScrollBarThickness = 3
 EntityList.ScrollBarImageColor3 = CYAN
-EntityList.CanvasSize = UDim2.new(0, 0, 0, 0)
 EntityList.Parent = ActivePanel
 
 local EntityLayout = Instance.new("UIListLayout")
-EntityLayout.Padding = UDim.new(0, 4)
+EntityLayout.Padding = UDim.new(0,4)
 EntityLayout.SortOrder = Enum.SortOrder.LayoutOrder
 EntityLayout.Parent = EntityList
 
 --========================================================
--- LINEAR RADAR
+-- RADAR
 --========================================================
 
 local RadarTitle = Instance.new("TextLabel")
-RadarTitle.Size = UDim2.new(1, -12, 0, 22)
-RadarTitle.Position = UDim2.fromOffset(6, 3)
+RadarTitle.Size = UDim2.new(1,-12,0,22)
+RadarTitle.Position = UDim2.fromOffset(6,3)
 RadarTitle.BackgroundTransparency = 1
-RadarTitle.Text = "CORRIDOR RADAR | INFINITE RANGE"
+RadarTitle.Text = "REAL-TIME CORRIDOR RADAR"
 RadarTitle.TextColor3 = WHITE
 RadarTitle.TextSize = 12
 RadarTitle.Font = Enum.Font.GothamBold
 RadarTitle.Parent = RadarPanel
 
 local TrackLine = Instance.new("Frame")
-TrackLine.Size = UDim2.new(1, -55, 0, 5)
-TrackLine.Position = UDim2.fromOffset(10, 72)
+TrackLine.Size = UDim2.new(1,-55,0,5)
+TrackLine.Position = UDim2.fromOffset(10,72)
 TrackLine.BackgroundColor3 = WHITE
 TrackLine.BorderSizePixel = 0
 TrackLine.Parent = RadarPanel
 
 local YouDot = Instance.new("Frame")
-YouDot.Size = UDim2.fromOffset(36, 36)
-YouDot.AnchorPoint = Vector2.new(0.5, 0.5)
-YouDot.Position = UDim2.new(1, -45, 0, 74)
+YouDot.Size = UDim2.fromOffset(36,36)
+YouDot.AnchorPoint = Vector2.new(0.5,0.5)
+YouDot.Position = UDim2.new(1,-45,0,74)
 YouDot.BackgroundColor3 = BLACK
-YouDot.BorderSizePixel = 0
 YouDot.ZIndex = 5
 YouDot.Parent = RadarPanel
 
-local YouCorner = Instance.new("UICorner")
-YouCorner.CornerRadius = UDim.new(1, 0)
-YouCorner.Parent = YouDot
+Instance.new("UICorner",YouDot).CornerRadius = UDim.new(1,0)
 
 local YouStroke = Instance.new("UIStroke")
 YouStroke.Color = WHITE
-YouStroke.Thickness = 1
 YouStroke.Parent = YouDot
 
 local YouText = Instance.new("TextLabel")
-YouText.Size = UDim2.fromOffset(60, 18)
-YouText.AnchorPoint = Vector2.new(0.5, 1)
-YouText.Position = UDim2.new(1, -45, 0, 52)
+YouText.Size = UDim2.fromOffset(60,18)
+YouText.AnchorPoint = Vector2.new(0.5,1)
+YouText.Position = UDim2.new(1,-45,0,52)
 YouText.BackgroundTransparency = 1
 YouText.Text = "VOCÊ"
 YouText.TextColor3 = WHITE
@@ -577,8 +464,8 @@ YouText.Font = Enum.Font.GothamBold
 YouText.Parent = RadarPanel
 
 local ProximityText = Instance.new("TextLabel")
-ProximityText.Size = UDim2.new(1, -12, 0, 16)
-ProximityText.Position = UDim2.fromOffset(6, 112)
+ProximityText.Size = UDim2.new(1,-12,0,16)
+ProximityText.Position = UDim2.fromOffset(6,112)
 ProximityText.BackgroundTransparency = 1
 ProximityText.Text = "PROXIMIDADE: 150 STUDS"
 ProximityText.TextColor3 = CYAN
@@ -588,23 +475,24 @@ ProximityText.TextXAlignment = Enum.TextXAlignment.Left
 ProximityText.Parent = RadarPanel
 
 --========================================================
--- RADAR MARKERS
+-- MARKERS
 --========================================================
 
 local RadarMarkers = {}
 local ListRows = {}
+local PreviousPositions = {}
+local LastSpeedUpdate = {}
 
 local function CreateMarker()
-
     local marker = Instance.new("Frame")
-    marker.Size = UDim2.fromOffset(70, 60)
+    marker.Size = UDim2.fromOffset(70,60)
     marker.BackgroundTransparency = 1
     marker.ZIndex = 4
     marker.Parent = RadarPanel
 
     local name = Instance.new("TextLabel")
-    name.Size = UDim2.fromOffset(90, 18)
-    name.Position = UDim2.fromOffset(-10, 0)
+    name.Size = UDim2.fromOffset(90,18)
+    name.Position = UDim2.fromOffset(-10,0)
     name.BackgroundTransparency = 1
     name.TextColor3 = WHITE
     name.TextSize = 11
@@ -614,25 +502,22 @@ local function CreateMarker()
     name.Parent = marker
 
     local dot = Instance.new("Frame")
-    dot.Size = UDim2.fromOffset(24, 24)
-    dot.Position = UDim2.fromOffset(23, 19)
+    dot.Size = UDim2.fromOffset(24,24)
+    dot.Position = UDim2.fromOffset(23,19)
     dot.BackgroundColor3 = CYAN
     dot.BorderSizePixel = 0
     dot.ZIndex = 6
     dot.Parent = marker
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(1, 0)
-    corner.Parent = dot
+    Instance.new("UICorner",dot).CornerRadius = UDim.new(1,0)
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = WHITE
-    stroke.Thickness = 1
     stroke.Parent = dot
 
     local speed = Instance.new("TextLabel")
-    speed.Size = UDim2.fromOffset(100, 16)
-    speed.Position = UDim2.fromOffset(-15, 43)
+    speed.Size = UDim2.fromOffset(100,16)
+    speed.Position = UDim2.fromOffset(-15,43)
     speed.BackgroundTransparency = 1
     speed.TextColor3 = WHITE
     speed.TextSize = 10
@@ -650,16 +535,15 @@ local function CreateMarker()
 end
 
 local function CreateListRow()
-
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -4, 0, 25)
-    row.BackgroundColor3 = Color3.fromRGB(23, 10, 85)
+    row.Size = UDim2.new(1,-4,0,25)
+    row.BackgroundColor3 = Color3.fromRGB(23,10,85)
     row.BorderSizePixel = 0
     row.Parent = EntityList
 
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -12, 1, 0)
-    label.Position = UDim2.fromOffset(6, 0)
+    label.Size = UDim2.new(1,-12,1,0)
+    label.Position = UDim2.fromOffset(6,0)
     label.BackgroundTransparency = 1
     label.TextColor3 = WHITE
     label.TextSize = 12
@@ -667,41 +551,32 @@ local function CreateListRow()
     label.TextXAlignment = Enum.TextXAlignment.Left
     label.Parent = row
 
-    return {
-        Frame = row,
-        Label = label
-    }
+    return {Frame = row, Label = label}
 end
 
 --========================================================
--- DRAG SYSTEM: TOUCH + MOUSE
+-- DRAG MAIN WINDOW
 --========================================================
 
 local dragging = false
-local dragInput
 local dragStart
 local startPosition
 
 DragButton.InputBegan:Connect(function(input)
-
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
 
         dragging = true
-        dragInput = input
         dragStart = input.Position
         startPosition = Main.Position
     end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-
-    if not dragging then
-        return
-    end
-
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
 
         local delta = input.Position - dragStart
 
@@ -715,13 +590,9 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-
-    if input == dragInput
-        or input.UserInputType == Enum.UserInputType.MouseButton1
+    if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
-
         dragging = false
-        dragInput = nil
     end
 end)
 
@@ -730,119 +601,60 @@ end)
 --========================================================
 
 local RestoreButton = Instance.new("TextButton")
-RestoreButton.Name = "RestoreButton"
-RestoreButton.Size = UDim2.fromOffset(115, 42)
-RestoreButton.Position = UDim2.new(0, 12, 0.5, -21)
+RestoreButton.Size = UDim2.fromOffset(115,42)
+RestoreButton.Position = UDim2.new(0,12,0.5,-21)
 RestoreButton.BackgroundColor3 = PURPLE
-RestoreButton.Text = "ENTITY V10  +"
+RestoreButton.Text = "ENTITY V11 +"
 RestoreButton.TextColor3 = CYAN
 RestoreButton.TextSize = 13
 RestoreButton.Font = Enum.Font.GothamBold
 RestoreButton.Visible = false
 RestoreButton.Parent = Gui
 
-local function SetMinimized(value)
-
-    Main.Visible = not value
-    RestoreButton.Visible = value
-end
-
 Minimize.Activated:Connect(function()
-    SetMinimized(true)
+    Main.Visible = false
+    RestoreButton.Visible = true
 end)
 
 RestoreButton.Activated:Connect(function()
-    SetMinimized(false)
+    Main.Visible = true
+    RestoreButton.Visible = false
 end)
 
 --========================================================
--- RESTORE BUTTON DRAG
+-- REAL-TIME UPDATE
 --========================================================
 
-local restoreDragging = false
-local restoreStart
-local restorePosition
+local speedTimer = 0
+local lastHeartbeat = os.clock()
 
-RestoreButton.InputBegan:Connect(function(input)
-
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-
-        restoreDragging = true
-        restoreStart = input.Position
-        restorePosition = RestoreButton.Position
-    end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-
-    if restoreDragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-
-        local delta = input.Position - restoreStart
-
-        RestoreButton.Position = UDim2.new(
-            restorePosition.X.Scale,
-            restorePosition.X.Offset + delta.X,
-            restorePosition.Y.Scale,
-            restorePosition.Y.Offset + delta.Y
-        )
-    end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-
-        restoreDragging = false
-    end
-end)
-
---========================================================
--- MAIN UPDATE LOOP
---========================================================
-
-local previousPositions = {}
-local lastUpdate = 0
-
-RunService.Heartbeat:Connect(function()
-
+RunService.RenderStepped:Connect(function(dt)
     local now = os.clock()
 
-    if now - lastUpdate < UPDATE_RATE then
-        return
-    end
-
-    local deltaTime = math.max(now - lastUpdate, 0.001)
-    lastUpdate = now
-
     local character = Player.Character
-
     local playerRoot = character
         and character:FindFirstChild("HumanoidRootPart")
 
     if not playerRoot then
-
         Status.Text = "WAITING FOR PLAYER"
         return
     end
 
-    Status.Text = "SYSTEM ONLINE | 20 HZ"
+    speedTimer += dt
+
+    local updateSpeed = speedTimer >= SPEED_REFRESH
+
+    if updateSpeed then
+        speedTimer = 0
+    end
 
     local active = {}
     local currentObjects = {}
 
-    --====================================================
-    -- DETECT ALL ENTITIES
-    --====================================================
+    -- Detect current positions every rendered frame.
 
     for object, entity in pairs(EntityCache) do
-
         if not object.Parent then
-
             EntityCache[object] = nil
             continue
         end
@@ -850,81 +662,61 @@ RunService.Heartbeat:Connect(function()
         local root = entity.Root
 
         if not root or not root.Parent then
-
             root = GetRoot(object)
             entity.Root = root
         end
 
         if root then
-
             local offset = root.Position - playerRoot.Position
             local distance = offset.Magnitude
 
-            if distance <= MAX_DISTANCE then
+            local longitudinal =
+                playerRoot.CFrame.LookVector:Dot(offset)
 
-                local oldPosition = previousPositions[object]
-                local speed = 0
+            local speed = 0
 
-                if oldPosition then
+            if updateSpeed then
+                local previous = PreviousPositions[object]
 
-                    speed = (
-                        root.Position - oldPosition
-                    ).Magnitude / deltaTime
+                if previous then
+                    speed = (root.Position - previous).Magnitude
+                        / math.max(SPEED_REFRESH, dt)
                 end
 
-                previousPositions[object] = root.Position
-
-                local longitudinal =
-                    playerRoot.CFrame.LookVector:Dot(offset)
-
-                table.insert(active, {
-
-                    Object = object,
-                    Root = root,
-                    Name = entity.Name,
-                    Distance = distance,
-                    Longitudinal = longitudinal,
-                    Speed = speed,
-                    IsNear = distance <= PROXIMITY_DISTANCE
-                })
+                PreviousPositions[object] = root.Position
+                LastSpeedUpdate[object] = speed
+            else
+                speed = LastSpeedUpdate[object] or 0
             end
+
+            table.insert(active, {
+                Object = object,
+                Root = root,
+                Name = entity.Name,
+                Distance = distance,
+                Longitudinal = longitudinal,
+                Speed = speed,
+                IsNear = distance <= PROXIMITY_DISTANCE
+            })
         end
     end
 
-    --====================================================
-    -- SORT ENTITIES
-    --====================================================
-
-    table.sort(active, function(a, b)
+    table.sort(active,function(a,b)
         return a.Distance < b.Distance
     end)
 
     Count.Text = tostring(#active) .. " entidades"
-
-    --====================================================
-    -- RADAR COORDINATES
-    --====================================================
+    Status.Text = "REAL-TIME | " ..
+        tostring(math.floor(1 / math.max(dt,0.001))) .. " FPS"
 
     local panelWidth = RadarPanel.AbsoluteSize.X
-
     local youX = panelWidth - 45
-
     local minX = 35
     local maxX = panelWidth - 35
-
-    local availableDistance = math.max(
-        1,
-        youX - minX
-    )
-
-    --====================================================
-    -- UPDATE MARKERS AND LIST
-    --====================================================
+    local availableDistance = math.max(1,youX-minX)
 
     for index, entity in ipairs(active) do
-
         local object = entity.Object
-
         currentObjects[object] = true
 
         if not RadarMarkers[object] then
@@ -937,118 +729,71 @@ RunService.Heartbeat:Connect(function()
 
         local marker = RadarMarkers[object]
         local row = ListRows[object]
-
         local color = GetColor(entity.Name)
 
-        -------------------------------------------------
-        -- LINEAR RADAR POSITION
-        -------------------------------------------------
-
+        -- Front = left of YOU; behind = right of YOU.
         local normalized = math.clamp(
             entity.Longitudinal / RADAR_RANGE,
             -1,
             1
         )
 
-        local markerX = youX - (
+        local markerX = youX -
             normalized * availableDistance
-        )
 
-        markerX = math.clamp(
-            markerX,
-            minX,
-            maxX
-        )
+        markerX = math.clamp(markerX,minX,maxX)
 
-        -- Entidades dentro dos 150 studs ficam
-        -- alinhadas verticalmente com VOCÊ.
-
-        local lane = 0
-
-        if not entity.IsNear then
-            lane = ((index - 1) % 2) * 18
-        end
+        local lane = entity.IsNear
+            and 0
+            or ((index - 1) % 2) * 18
 
         marker.Frame.Position = UDim2.fromOffset(
             markerX - 35,
             43 + lane
         )
 
-        -------------------------------------------------
-        -- MARKER APPEARANCE
-        -------------------------------------------------
-
         marker.Name.Text = entity.Name
         marker.Dot.BackgroundColor3 = color
 
-        if entity.IsNear then
-
-            marker.Stroke.Color = CYAN
-            marker.Stroke.Thickness = 2
-
-        else
-
-            marker.Stroke.Color = WHITE
-            marker.Stroke.Thickness = 1
-        end
+        marker.Stroke.Color = entity.IsNear and CYAN or WHITE
+        marker.Stroke.Thickness = entity.IsNear and 2 or 1
 
         marker.Speed.Text = string.format(
             "%.1f studs/s",
             entity.Speed
         )
 
-        -------------------------------------------------
-        -- ENTITY LIST
-        -------------------------------------------------
-
-        local proximityLabel = ""
-
-        if entity.IsNear then
-            proximityLabel = "[PERTO]"
-        end
-
         row.Label.Text = string.format(
-            "%s | %.1f studs/s | %.1f studs %s",
+            "%s | %.1f studs/s | %.1f studs%s",
             entity.Name,
             entity.Speed,
             entity.Distance,
-            proximityLabel
+            entity.IsNear and " [PERTO]" or ""
         )
 
         row.Label.TextColor3 = entity.IsNear
-            and CYAN
-            or color
+            and CYAN or color
 
         row.Frame.LayoutOrder = index
     end
 
-    --====================================================
-    -- REMOVE DISAPPEARED ENTITIES
-    --====================================================
+    -- Remove disappeared entities.
 
     for object, marker in pairs(RadarMarkers) do
-
         if not currentObjects[object] then
-
             marker.Frame:Destroy()
-
             RadarMarkers[object] = nil
-            previousPositions[object] = nil
+            PreviousPositions[object] = nil
+            LastSpeedUpdate[object] = nil
         end
     end
 
     for object, row in pairs(ListRows) do
-
         if not currentObjects[object] then
-
             row.Frame:Destroy()
             ListRows[object] = nil
         end
     end
-
-    --====================================================
-    -- UPDATE SCROLLING
-    --====================================================
 
     EntityList.CanvasSize = UDim2.fromOffset(
         0,
@@ -1056,7 +801,4 @@ RunService.Heartbeat:Connect(function()
     )
 end)
 
-print(
-    "ENTITY TRACKER V10 FINAL LOADED | " ..
-    "INFINITE RANGE | 150 STUD PROXIMITY | 20 HZ"
-)
+print("ENTITY TRACKER V11 LOADED | REAL-TIME RADAR")
