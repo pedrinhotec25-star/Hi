@@ -1,6 +1,6 @@
 --========================================================
--- ENTITY TRACKER V13
--- PROGRESSIVE REAL-TIME RADAR
+-- ENTITY TRACKER V14
+-- CORRIDOR PROGRESSIVE REAL-TIME RADAR
 -- INFINITE DETECTION | 1 STUD MINIMUM
 -- FIXED SPEED CALCULATION
 -- LocalScript - StarterPlayer > StarterPlayerScripts
@@ -20,6 +20,7 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 local PROXIMITY_DISTANCE = 150
 local RADAR_RANGE = 150
 local MIN_RADAR_DISTANCE = 1
+local MIN_MARKER_PIXEL_DISTANCE = 32
 local SPEED_REFRESH = 0.1
 
 local PURPLE = Color3.fromRGB(12, 0, 65)
@@ -272,11 +273,11 @@ end)
 -- GUI SETUP
 --========================================================
 
-local oldGui = PlayerGui:FindFirstChild("EntityTrackerV13")
+local oldGui = PlayerGui:FindFirstChild("EntityTrackerV14")
 if oldGui then oldGui:Destroy() end
 
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "EntityTrackerV13"
+Gui.Name = "EntityTrackerV14"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -349,7 +350,7 @@ local DragButton = Instance.new("TextButton")
 DragButton.Size = UDim2.new(1,-10,0,48)
 DragButton.Position = UDim2.fromOffset(5,5)
 DragButton.BackgroundTransparency = 1
-DragButton.Text = "ENTITY V13"
+DragButton.Text = "ENTITY V14"
 DragButton.TextColor3 = CYAN
 DragButton.TextSize = 18
 DragButton.Font = Enum.Font.GothamBold
@@ -422,7 +423,7 @@ local RadarTitle = Instance.new("TextLabel")
 RadarTitle.Size = UDim2.new(1,-12,0,22)
 RadarTitle.Position = UDim2.fromOffset(6,3)
 RadarTitle.BackgroundTransparency = 1
-RadarTitle.Text = "V13 PROGRESSIVE RADAR"
+RadarTitle.Text = "V14 CORRIDOR RADAR"
 RadarTitle.TextColor3 = WHITE
 RadarTitle.TextSize = 12
 RadarTitle.Font = Enum.Font.GothamBold
@@ -606,7 +607,7 @@ local RestoreButton = Instance.new("TextButton")
 RestoreButton.Size = UDim2.fromOffset(115,42)
 RestoreButton.Position = UDim2.new(0,12,0.5,-21)
 RestoreButton.BackgroundColor3 = PURPLE
-RestoreButton.Text = "ENTITY V13 +"
+RestoreButton.Text = "ENTITY V14 +"
 RestoreButton.TextColor3 = CYAN
 RestoreButton.TextSize = 13
 RestoreButton.Font = Enum.Font.GothamBold
@@ -624,32 +625,46 @@ RestoreButton.Activated:Connect(function()
 end)
 
 --========================================================
--- V13 PROGRESSIVE RADAR POSITION
+-- V14 PROGRESSIVE CORRIDOR RADAR
+-- ALL ENTITIES ARE DISPLAYED LEFT OF YOU
 --========================================================
 
-local function CalculateRadarPosition(distance, direction, youX, frontRange, backRange)
-    distance = math.max(distance, MIN_RADAR_DISTANCE)
+local function CalculateRadarPosition(
+    longitudinalDistance,
+    youX,
+    availableRange
+)
+    local distance = math.max(
+        math.abs(longitudinalDistance),
+        MIN_RADAR_DISTANCE
+    )
 
-    -- Progressive compression:
-    -- Every distance has its own position.
-    -- Unlike the V12 clamp, distant entities do not all
-    -- get stuck at the same radar coordinate.
+    -- Progressive compression.
+    -- Near entities approach YOU.
+    -- Far entities move toward the left.
 
-    local normalized = distance / (distance + RADAR_RANGE)
+    local normalized =
+        distance / (distance + RADAR_RANGE)
 
-    local markerX
+    local pixelDistance = normalized * availableRange
 
-    if direction >= 0 then
-        markerX = youX - normalized * frontRange
-    else
-        markerX = youX + normalized * backRange
-    end
+    -- Prevent overlap with YOU.
 
-    return markerX
+    pixelDistance = math.max(
+        pixelDistance,
+        MIN_MARKER_PIXEL_DISTANCE
+    )
+
+    pixelDistance = math.min(
+        pixelDistance,
+        availableRange
+    )
+
+    return youX - pixelDistance
 end
 
 --========================================================
--- REAL-TIME UPDATE
+-- REAL-TIME RADAR UPDATE
 --========================================================
 
 local speedTimer = 0
@@ -676,7 +691,7 @@ RunService.RenderStepped:Connect(function(dt)
     local active = {}
     local currentObjects = {}
 
-    -- Scan every cached entity.
+    -- Scan cached entities.
 
     for object,entity in pairs(EntityCache) do
         if not object.Parent then
@@ -700,8 +715,7 @@ RunService.RenderStepped:Connect(function(dt)
 
             local speed = LastSpeedUpdate[object] or 0
 
-            -- FIXED SPEED CALCULATION:
-            -- Uses actual elapsed time between samples.
+            -- Correct speed sampling.
 
             if updateSpeed then
                 local previous = PreviousPositions[object]
@@ -713,7 +727,8 @@ RunService.RenderStepped:Connect(function(dt)
                         0.001
                     )
 
-                    speed = (root.Position - previous).Magnitude / elapsed
+                    speed =
+                        (root.Position - previous).Magnitude / elapsed
                 end
 
                 PreviousPositions[object] = root.Position
@@ -743,19 +758,23 @@ RunService.RenderStepped:Connect(function(dt)
         ..tostring(math.floor(1/math.max(dt,0.001)))
         .." FPS"
 
-    -- Radar coordinates.
+    --====================================================
+    -- V14 RADAR COORDINATES
+    --====================================================
 
     local panelWidth = RadarPanel.AbsoluteSize.X
 
     local youX = panelWidth - 45
-
     local minX = 35
-    local maxX = panelWidth - 35
 
-    local frontRange = math.max(1,youX-minX)
-    local backRange = math.max(1,maxX-youX)
+    local availableRange = math.max(
+        1,
+        youX - minX
+    )
 
-    -- Update every marker.
+    --====================================================
+    -- UPDATE MARKERS
+    --====================================================
 
     for index,entity in ipairs(active) do
         local object = entity.Object
@@ -773,33 +792,25 @@ RunService.RenderStepped:Connect(function(dt)
         local row = ListRows[object]
         local color = GetColor(entity.Name)
 
-        --================================================
-        -- V13 FIX: PROGRESSIVE DISTANCE
-        --================================================
-
-        local longitudinal = entity.Longitudinal
-
-        local direction = longitudinal >= 0 and 1 or -1
+        -- V14: all corridor entities are displayed left of YOU.
 
         local markerX = CalculateRadarPosition(
-            math.abs(longitudinal),
-            direction,
+            entity.Longitudinal,
             youX,
-            frontRange,
-            backRange
+            availableRange
         )
 
-        markerX = math.clamp(markerX,minX,maxX)
+        markerX = math.clamp(
+            markerX,
+            minX,
+            youX - MIN_MARKER_PIXEL_DISTANCE
+        )
 
-        -- Separate markers vertically only when needed.
-
-        local lane = entity.IsNear
-            and 0
-            or ((index-1)%2)*18
+        -- Keep markers aligned with the corridor.
 
         marker.Frame.Position = UDim2.fromOffset(
-            markerX-35,
-            43+lane
+            markerX - 35,
+            43
         )
 
         marker.Name.Text = entity.Name
@@ -825,9 +836,9 @@ RunService.RenderStepped:Connect(function(dt)
         row.Frame.LayoutOrder = index
     end
 
-    --================================================
+    --====================================================
     -- REMOVE DISAPPEARED ENTITIES
-    --================================================
+    --====================================================
 
     for object,marker in pairs(RadarMarkers) do
         if not currentObjects[object] then
@@ -852,4 +863,4 @@ RunService.RenderStepped:Connect(function(dt)
     )
 end)
 
-print("ENTITY TRACKER V13 LOADED | PROGRESSIVE RADAR")
+print("ENTITY TRACKER V14 LOADED | CORRIDOR RADAR")
