@@ -1,6 +1,6 @@
 --========================================================
--- ENTITY TRACKER V19
--- REBUILT DISTANCE RADAR
+-- ENTITY TRACKER V20
+-- TRUE LINEAR DISTANCE RADAR
 -- 100K STUDS DISPLAY RANGE
 -- MODEL PIVOT TRACKING
 -- REAL 3D DISTANCE
@@ -145,6 +145,7 @@ local COLORS = {
 --========================================================
 
 local function NormalizeName(name)
+
     return string.lower(name):gsub("[%s%-%_]", "")
 end
 
@@ -348,7 +349,7 @@ end)
 -- GUI SETUP
 --========================================================
 
-local oldGui = PlayerGui:FindFirstChild("EntityTrackerV19")
+local oldGui = PlayerGui:FindFirstChild("EntityTrackerV20")
 
 if oldGui then
     oldGui:Destroy()
@@ -356,7 +357,7 @@ end
 
 local Gui = Instance.new("ScreenGui")
 
-Gui.Name = "EntityTrackerV19"
+Gui.Name = "EntityTrackerV20"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -457,7 +458,7 @@ local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(1,-110,1,0)
 Title.Position = UDim2.fromOffset(12,0)
 Title.BackgroundTransparency = 1
-Title.Text = "ENTITY TRACKER V19"
+Title.Text = "ENTITY TRACKER V20"
 Title.TextColor3 = CYAN
 Title.TextSize = 17
 Title.Font = Enum.Font.GothamBold
@@ -542,7 +543,7 @@ local RestoreButton = Instance.new("TextButton")
 RestoreButton.Size = UDim2.fromOffset(125,40)
 RestoreButton.Position = UDim2.new(0,12,0.5,-20)
 RestoreButton.BackgroundColor3 = PURPLE
-RestoreButton.Text = "ENTITY V19 +"
+RestoreButton.Text = "ENTITY V20 +"
 RestoreButton.TextColor3 = CYAN
 RestoreButton.TextSize = 13
 RestoreButton.Font = Enum.Font.GothamBold
@@ -642,7 +643,7 @@ local RadarTitle = Instance.new("TextLabel")
 RadarTitle.Size = UDim2.new(1,-12,0,25)
 RadarTitle.Position = UDim2.fromOffset(6,5)
 RadarTitle.BackgroundTransparency = 1
-RadarTitle.Text = "100K DISTANCE RADAR"
+RadarTitle.Text = "100K LINEAR DISTANCE RADAR"
 RadarTitle.TextColor3 = WHITE
 RadarTitle.TextSize = 12
 RadarTitle.Font = Enum.Font.GothamBold
@@ -816,7 +817,7 @@ local function CreateListRow()
 end
 
 --========================================================
--- RADAR POSITION CALCULATION
+-- V20 LINEAR RADAR POSITION CALCULATION
 --========================================================
 
 local function CalculateRadarPosition(
@@ -827,9 +828,11 @@ local function CalculateRadarPosition(
 
     distance = math.max(0,distance)
 
-    local normalized =
-        math.log(1 + distance)
-        / math.log(1 + RADAR_DISPLAY_DISTANCE)
+    -- TRUE LINEAR SCALE
+    -- No logarithms.
+    -- Every stud has the same visual scale.
+
+    local normalized = distance / RADAR_DISPLAY_DISTANCE
 
     normalized = math.clamp(
         normalized,
@@ -837,7 +840,9 @@ local function CalculateRadarPosition(
         1
     )
 
-    return youX - normalized * leftRange
+    local markerX = youX - (normalized * leftRange)
+
+    return markerX
 end
 
 --========================================================
@@ -898,9 +903,6 @@ RunService.RenderStepped:Connect(function(dt)
 
             continue
         end
-
-        -- Always get the current model position.
-        -- Never depend on a stale cached RootPart.
 
         local entityPosition =
             GetEntityPosition(object)
@@ -1050,10 +1052,14 @@ RunService.RenderStepped:Connect(function(dt)
             leftRange
         )
 
+        -- V20:
+        -- Allows the marker to reach the player position.
+        -- The old youX - 20 limit was removed.
+
         markerX = math.clamp(
             markerX,
             minX,
-            youX - 20
+            youX
         )
 
         local lane =
@@ -1165,8 +1171,9 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V19 LOADED | " ..
+    "ENTITY TRACKER V20 LOADED | " ..
+    "TRUE LINEAR RADAR | " ..
     "MODEL PIVOT TRACKING | " ..
-    "100K RADAR | " ..
+    "100K DISPLAY RANGE | " ..
     "REAL 3D DISTANCE"
 )
