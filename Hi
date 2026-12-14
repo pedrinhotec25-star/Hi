@@ -1,11 +1,12 @@
 --========================================================
--- ENTITY TRACKER V31 - ULTIMATE EDITION
+-- ENTITY TRACKER V32 - ULTIMATE EDITION
 -- MOBILE + PC MANUAL LAYOUT
 -- DUAL RADAR + LINEAR ZOOM
 -- PLAYER MODE + HIGHEST ROOM MODE
 -- MOBILE HAPTICS + MINIMIZE ALERT
 -- UNIVERSAL ROOM DETECTION
 -- HIGHEST ROOM NUMBER DETECTION
+-- TELEPORT Y+2 FIX
 --========================================================
 
 --========================================================
@@ -25,7 +26,7 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local VERSION = "V31"
+local VERSION = "V32"
 
 local PROXIMITY_DISTANCE = 150
 local SPEED_REFRESH = 0.1
@@ -302,7 +303,7 @@ local function GetColor(name)
 end
 
 --========================================================
--- UNIVERSAL ROOM SYSTEM V31
+-- UNIVERSAL ROOM SYSTEM V32
 --========================================================
 
 local ROOM_FOLDER = nil
@@ -317,8 +318,6 @@ local CurrentRoomCenter = nil
 
 local function FindRoomFolder()
 
-    -- Primeiro tenta encontrar diretamente em Workspace.
-
     local direct = workspace:FindFirstChild(
         ROOM_FOLDER_NAME
     )
@@ -328,8 +327,6 @@ local function FindRoomFolder()
         ROOM_FOLDER = direct
         return direct
     end
-
-    -- Depois procura em todos os descendentes.
 
     for _,object in ipairs(workspace:GetDescendants()) do
 
@@ -438,13 +435,6 @@ end
 
 local function GetRoomNumber(object)
 
-    -- Aceita:
-    -- Room 1
-    -- Room 25
-    -- Room 378
-    -- Room 3458
-    -- Também aceita espaços extras.
-
     local number = object.Name:match(
         "^%s*[Rr][Oo][Oo][Mm]%s+(%d+)%s*$"
     )
@@ -470,7 +460,7 @@ local function GetCurrentRoom()
 
     if not folder then
 
-        warn("[TRACKER V31] GeneratedRooms não encontrada!")
+        warn("[TRACKER V32] GeneratedRooms não encontrada!")
 
         return nil,nil,nil
     end
@@ -481,8 +471,6 @@ local function GetCurrentRoom()
 
     local roomsFound = 0
     local roomsWithParts = 0
-
-    -- Verifica a própria pasta e todos os descendentes.
 
     local objects = folder:GetDescendants()
 
@@ -496,17 +484,11 @@ local function GetCurrentRoom()
 
             roomsFound += 1
 
-            -- Só aceita uma sala que tenha peças físicas.
-
             local center = GetObjectBounds(object)
 
             if center then
 
                 roomsWithParts += 1
-
-                -- Compara o número da sala.
-                -- Não utiliza a posição do jogador.
-                -- Não seleciona a primeira sala encontrada.
 
                 if number > highestNumber then
 
@@ -521,7 +503,7 @@ local function GetCurrentRoom()
     if not highestRoom then
 
         warn(
-            "[TRACKER V31] Nenhuma sala válida encontrada!",
+            "[TRACKER V32] Nenhuma sala válida encontrada!",
             "Salas identificadas:",
             roomsFound,
             "Salas com peças:",
@@ -532,7 +514,7 @@ local function GetCurrentRoom()
     end
 
     print(
-        "[TRACKER V31] MAIOR SALA:",
+        "[TRACKER V32] MAIOR SALA:",
         highestRoom.Name,
         "| Número:",
         highestNumber,
@@ -589,7 +571,7 @@ end
 --========================================================
 
 local oldGui = PlayerGui:FindFirstChild(
-    "EntityTrackerV31"
+    "EntityTrackerV32"
 )
 
 if oldGui then
@@ -602,7 +584,7 @@ end
 
 local Gui = Instance.new("ScreenGui")
 
-Gui.Name = "EntityTrackerV31"
+Gui.Name = "EntityTrackerV32"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -896,7 +878,7 @@ end)
 
 local RestoreButton = NewButton(
     Gui,
-    "ENTITY V31  +",
+    "ENTITY V32  +",
     UDim2.fromOffset(145,46)
 )
 
@@ -918,7 +900,7 @@ local function SetMinimized(state)
     if not state then
 
         RestoreButton.BackgroundColor3 = PANEL_LIGHT
-        RestoreButton.Text = "ENTITY V31  +"
+        RestoreButton.Text = "ENTITY V32  +"
         RestoreButton.TextColor3 = CYAN
     end
 end
@@ -1157,7 +1139,7 @@ end
 UpdateZoomButtons()
 
 --========================================================
--- TELEPORT
+-- TELEPORT V32 - Y+2
 --========================================================
 
 local function TeleportToCurrentRoom()
@@ -1189,8 +1171,12 @@ local function TeleportToCurrentRoom()
         return
     end
 
+    -- ALTERAÇÃO V32:
+    -- ANTES ERA Y+5.
+    -- AGORA É Y+2.
+
     local destination =
-        CurrentRoomCenter+Vector3.new(0,5,0)
+        CurrentRoomCenter + Vector3.new(0,2,0)
 
     local success = pcall(function()
 
@@ -2012,12 +1998,13 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V31 LOADED | "
+    "ENTITY TRACKER V32 LOADED | "
     .."HIGHEST ROOM DETECTION | "
     .."UNIVERSAL ROOM SYSTEM | "
     .."DUAL RADAR | "
     .."LINEAR ZOOM | "
     .."MOBILE / PC LAYOUT | "
     .."MINIMIZE ALERT | "
-    .."ROOM MODE"
+    .."ROOM MODE | "
+    .."TELEPORT Y+2"
 )
