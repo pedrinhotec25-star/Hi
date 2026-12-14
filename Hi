@@ -1,16 +1,15 @@
 --========================================================
--- ENTITY TRACKER V22 - ULTIMATE EDITION
--- DUAL RADAR SYSTEM
+-- ENTITY TRACKER V23 - ULTIMATE EDITION
+-- DUAL RADAR + LINEAR ZOOM + MOBILE FIX
 -- PLAYER MODE + CURRENT ROOM MODE
--- ROOM TELEPORT
--- TRUE LINEAR RADAR - 100K STUDS
--- MOBILE + PC
+-- MOBILE HAPTICS + MINIMIZE ALERT
 --========================================================
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local HapticService = game:GetService("HapticService")
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
@@ -19,12 +18,24 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local RADAR_DISPLAY_DISTANCE = 100000
+local VERSION = "V23"
+
 local PROXIMITY_DISTANCE = 150
 local SPEED_REFRESH = 0.1
 local ROOM_REFRESH = 0.5
 
-local ROOM_FOLDER = workspace:WaitForChild("GeneratedRooms")
+local ROOM_FOLDER = workspace:WaitForChild("Generated Rooms")
+
+local ZOOM_LEVELS = {
+    {Name = "CLOSE", Distance = 150},
+    {Name = "NEAR", Distance = 1000},
+    {Name = "MID", Distance = 10000},
+    {Name = "LONG", Distance = 100000}
+}
+
+local CurrentZoomIndex = 4
+local RADAR_DISPLAY_DISTANCE =
+    ZOOM_LEVELS[CurrentZoomIndex].Distance
 
 local PURPLE = Color3.fromRGB(12, 0, 65)
 local DARK = Color3.fromRGB(8, 3, 35)
@@ -194,7 +205,12 @@ local function GetColor(name)
     local clock = os.clock()
 
     if color == "RAINBOW" then
-        return Color3.fromHSV((clock * 0.35) % 1,1,1)
+
+        return Color3.fromHSV(
+            (clock * 0.35) % 1,
+            1,
+            1
+        )
 
     elseif color == "GREEN_CYAN" then
 
@@ -207,6 +223,7 @@ local function GetColor(name)
         )
 
     elseif color == "BLINK_RED_BLUE" then
+
         return math.floor(clock * 4) % 2 == 0
             and RED or Color3.fromRGB(0,80,255)
 
@@ -223,33 +240,44 @@ local function GetColor(name)
         return BLACK
 
     elseif color == "GREEN_WHITE" then
+
         return math.floor(clock * 3) % 2 == 0
             and GREEN or WHITE
 
     elseif color == "BLACK_WHITE" then
+
         return math.floor(clock * 3) % 2 == 0
             and BLACK or WHITE
 
     elseif color == "ORANGE_CYAN" then
+
         return math.floor(clock * 3) % 2 == 0
             and ORANGE or CYAN
 
     elseif color == "RED_BLACK" then
+
         return math.floor(clock * 4) % 2 == 0
             and RED or BLACK
 
     elseif color == "RED_BLACK_FAST" then
+
         return math.floor(clock * 18) % 2 == 0
             and RED or BLACK
 
     elseif color == "BLINK_WHITE_RED" then
+
         return math.floor(clock * 5) % 2 == 0
             and WHITE or RED
 
     elseif color == "RAINBOW_BLACK_BLINK" then
 
         if math.floor(clock * 5) % 2 == 0 then
-            return Color3.fromHSV((clock * 0.35) % 1,1,1)
+
+            return Color3.fromHSV(
+                (clock * 0.35) % 1,
+                1,
+                1
+            )
         end
 
         return BLACK
@@ -279,7 +307,9 @@ local function GetCurrentRoom()
 
         if room:IsA("Model") then
 
-            local number = room.Name:match("^Room%s+(%d+)$")
+            local number = room.Name:match(
+                "^Room%s+(%d+)$"
+            )
 
             if number then
 
@@ -313,12 +343,9 @@ local function RefreshRoom()
 
     local room,number,center = GetCurrentRoom()
 
-    if room then
-
-        CurrentRoom = room
-        CurrentRoomNumber = number
-        CurrentRoomCenter = center
-    end
+    CurrentRoom = room
+    CurrentRoomNumber = number or -1
+    CurrentRoomCenter = center
 end
 
 --========================================================
@@ -332,9 +359,17 @@ local function GetEntityPosition(object)
     end
 
     if object:IsA("Model") then
-        return object:GetPivot().Position
+
+        local success,result = pcall(function()
+            return object:GetPivot().Position
+        end)
+
+        if success then
+            return result
+        end
 
     elseif object:IsA("BasePart") then
+
         return object.Position
     end
 
@@ -342,85 +377,47 @@ local function GetEntityPosition(object)
 end
 
 --========================================================
--- ENTITY CACHE
+-- GUI CLEANUP
 --========================================================
 
-local EntityCache = {}
-
-local function RegisterObject(object)
-
-    if not (object:IsA("Model") or object:IsA("BasePart")) then
-        return
-    end
-
-    if not IsEntityName(object.Name) then
-        return
-    end
-
-    if not EntityCache[object] then
-
-        EntityCache[object] = {
-            Name = object.Name,
-            LastSampleTime = nil
-        }
-
-    else
-
-        EntityCache[object].Name = object.Name
-    end
-end
-
-local function RegisterWithAncestors(object)
-
-    local current = object
-
-    while current and current ~= workspace do
-
-        RegisterObject(current)
-
-        current = current.Parent
-    end
-end
-
-for _,object in ipairs(workspace:GetDescendants()) do
-    RegisterObject(object)
-end
-
-workspace.DescendantAdded:Connect(RegisterWithAncestors)
-
-workspace.DescendantRemoving:Connect(function(object)
-    EntityCache[object] = nil
-end)
-
---========================================================
--- GUI UTILITIES
---========================================================
-
-local oldGui = PlayerGui:FindFirstChild("EntityTrackerV22")
+local oldGui = PlayerGui:FindFirstChild("EntityTrackerV23")
 
 if oldGui then
     oldGui:Destroy()
 end
 
+--========================================================
+-- GUI UTILITIES
+--========================================================
+
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "EntityTrackerV22"
+
+Gui.Name = "EntityTrackerV23"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Gui.DisplayOrder = 100
 Gui.Parent = PlayerGui
 
 local function Corner(object,radius)
 
     local c = Instance.new("UICorner")
+
     c.CornerRadius = UDim.new(0,radius or 10)
     c.Parent = object
 
     return c
 end
 
-local function Stroke(object,color,thickness,transparency)
+local function Stroke(
+    object,
+    color,
+    thickness,
+    transparency
+)
 
     local s = Instance.new("UIStroke")
+
     s.Color = color or CYAN
     s.Thickness = thickness or 1
     s.Transparency = transparency or 0
@@ -429,7 +426,13 @@ local function Stroke(object,color,thickness,transparency)
     return s
 end
 
-local function NewLabel(parent,text,size,color,font)
+local function NewLabel(
+    parent,
+    text,
+    size,
+    color,
+    font
+)
 
     local label = Instance.new("TextLabel")
 
@@ -455,6 +458,7 @@ local function NewButton(parent,text,size)
     button.BorderSizePixel = 0
     button.Size = size
     button.AutoButtonColor = false
+    button.Active = true
     button.Parent = parent
 
     Corner(button,8)
@@ -465,7 +469,10 @@ local function NewButton(parent,text,size)
         TweenService:Create(
             button,
             TweenInfo.new(0.15),
-            {BackgroundColor3 = Color3.fromRGB(48,30,110)}
+            {
+                BackgroundColor3 =
+                    Color3.fromRGB(48,30,110)
+            }
         ):Play()
     end)
 
@@ -474,7 +481,9 @@ local function NewButton(parent,text,size)
         TweenService:Create(
             button,
             TweenInfo.new(0.15),
-            {BackgroundColor3 = PANEL_LIGHT}
+            {
+                BackgroundColor3 = PANEL_LIGHT
+            }
         ):Play()
     end)
 
@@ -485,52 +494,123 @@ end
 -- MAIN WINDOW
 --========================================================
 
+local BASE_WIDTH = 700
+local BASE_HEIGHT = 500
+
 local Main = Instance.new("Frame")
 
 Main.Name = "Main"
-Main.Size = UDim2.fromOffset(700,445)
-Main.Position = UDim2.new(0.5,-350,0.5,-222)
+Main.AnchorPoint = Vector2.new(0.5,0.5)
+Main.Size = UDim2.fromOffset(
+    BASE_WIDTH,
+    BASE_HEIGHT
+)
+
+Main.Position = UDim2.fromScale(0.5,0.5)
 Main.BackgroundColor3 = DARK
 Main.BorderSizePixel = 0
+Main.ClipsDescendants = false
 Main.Parent = Gui
 
 Corner(Main,16)
 Stroke(Main,CYAN,2)
 
 local Scale = Instance.new("UIScale")
+Scale.Scale = 1
 Scale.Parent = Main
+
+--========================================================
+-- RESPONSIVE SCALE + WINDOW CLAMP
+--========================================================
+
+local function ClampWindowPosition()
+
+    local camera = workspace.CurrentCamera
+
+    if not camera then
+        return
+    end
+
+    local viewport = camera.ViewportSize
+    local size = Main.AbsoluteSize
+
+    local halfX = size.X / 2
+    local halfY = size.Y / 2
+
+    local margin = 8
+
+    local minX = halfX + margin
+    local maxX = viewport.X - halfX - margin
+
+    local minY = halfY + margin
+    local maxY = viewport.Y - halfY - margin
+
+    local centerX = Main.AbsolutePosition.X + halfX
+    local centerY = Main.AbsolutePosition.Y + halfY
+
+    if maxX < minX then
+        centerX = viewport.X / 2
+    else
+        centerX = math.clamp(centerX,minX,maxX)
+    end
+
+    if maxY < minY then
+        centerY = viewport.Y / 2
+    else
+        centerY = math.clamp(centerY,minY,maxY)
+    end
+
+    Main.Position = UDim2.fromOffset(
+        centerX,
+        centerY
+    )
+end
 
 local function UpdateScale()
 
     local camera = workspace.CurrentCamera
 
-    if camera then
-
-        local viewport = camera.ViewportSize
-
-        Scale.Scale = math.clamp(
-            math.min(viewport.X/730,viewport.Y/475),
-            0.42,
-            0.9
-        )
+    if not camera then
+        return
     end
+
+    local viewport = camera.ViewportSize
+
+    local scaleX = (viewport.X - 16) / BASE_WIDTH
+    local scaleY = (viewport.Y - 16) / BASE_HEIGHT
+
+    Scale.Scale = math.clamp(
+        math.min(scaleX,scaleY,1),
+        0.35,
+        1
+    )
+
+    task.defer(ClampWindowPosition)
 end
 
-UpdateScale()
+local function ConnectCamera(camera)
 
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    if not camera then
+        return
+    end
+
+    camera:GetPropertyChangedSignal(
+        "ViewportSize"
+    ):Connect(UpdateScale)
+
+    UpdateScale()
+end
+
+ConnectCamera(workspace.CurrentCamera)
+
+workspace:GetPropertyChangedSignal(
+    "CurrentCamera"
+):Connect(function()
 
     task.wait()
 
-    UpdateScale()
+    ConnectCamera(workspace.CurrentCamera)
 end)
-
-if workspace.CurrentCamera then
-
-    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(
-        UpdateScale
-    )
-end
 
 --========================================================
 -- HEADER
@@ -538,9 +618,11 @@ end
 
 local Header = Instance.new("Frame")
 
-Header.Size = UDim2.new(1,0,0,52)
+Header.Name = "Header"
+Header.Size = UDim2.new(1,0,0,50)
 Header.BackgroundColor3 = Color3.fromRGB(24,10,80)
 Header.BorderSizePixel = 0
+Header.Active = true
 Header.Parent = Main
 
 Corner(Header,14)
@@ -559,7 +641,7 @@ Title.TextXAlignment = Enum.TextXAlignment.Left
 
 local Subtitle = NewLabel(
     Header,
-    "V22  |  ULTIMATE EDITION",
+    VERSION .. " | ULTIMATE EDITION",
     10,
     Color3.fromRGB(170,160,220),
     Enum.Font.GothamBold
@@ -575,16 +657,17 @@ local Minimize = NewButton(
     UDim2.fromOffset(38,34)
 )
 
-Minimize.Position = UDim2.new(1,-48,0,9)
+Minimize.Position = UDim2.new(1,-48,0,8)
+Minimize.ZIndex = 20
 
 --========================================================
 -- DRAG SYSTEM
 --========================================================
 
 local dragging = false
-local dragStart
-local startPosition
-local dragInput
+local dragStart = nil
+local startCenter = nil
+local dragInput = nil
 
 Header.InputBegan:Connect(function(input)
 
@@ -593,14 +676,14 @@ Header.InputBegan:Connect(function(input)
 
         dragging = true
         dragStart = input.Position
-        startPosition = Main.Position
-    end
-end)
 
-Header.InputChanged:Connect(function(input)
+        local absolutePosition = Main.AbsolutePosition
+        local absoluteSize = Main.AbsoluteSize
 
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
+        startCenter = Vector2.new(
+            absolutePosition.X + absoluteSize.X / 2,
+            absolutePosition.Y + absoluteSize.Y / 2
+        )
 
         dragInput = input
     end
@@ -608,15 +691,57 @@ end)
 
 UserInputService.InputChanged:Connect(function(input)
 
-    if dragging and input == dragInput then
+    if not dragging then
+        return
+    end
+
+    local isMouse = input.UserInputType
+        == Enum.UserInputType.MouseMovement
+
+    local isTouch = input.UserInputType
+        == Enum.UserInputType.Touch
+
+    if isMouse or isTouch then
+
+        if dragInput
+            and dragInput.UserInputType == Enum.UserInputType.Touch
+            and isTouch == false then
+
+            return
+        end
 
         local delta = input.Position - dragStart
 
-        Main.Position = UDim2.new(
-            startPosition.X.Scale,
-            startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale,
-            startPosition.Y.Offset + delta.Y
+        local camera = workspace.CurrentCamera
+
+        if not camera then
+            return
+        end
+
+        local viewport = camera.ViewportSize
+        local size = Main.AbsoluteSize
+
+        local halfX = size.X / 2
+        local halfY = size.Y / 2
+
+        local centerX = startCenter.X + delta.X
+        local centerY = startCenter.Y + delta.Y
+
+        centerX = math.clamp(
+            centerX,
+            halfX + 4,
+            math.max(halfX + 4,viewport.X - halfX - 4)
+        )
+
+        centerY = math.clamp(
+            centerY,
+            halfY + 4,
+            math.max(halfY + 4,viewport.Y - halfY - 4)
+        )
+
+        Main.Position = UDim2.fromOffset(
+            centerX,
+            centerY
         )
     end
 end)
@@ -637,25 +762,136 @@ end)
 
 local RestoreButton = NewButton(
     Gui,
-    "ENTITY V22  +",
-    UDim2.fromOffset(135,42)
+    "ENTITY V23  +",
+    UDim2.fromOffset(145,46)
 )
 
-RestoreButton.Position = UDim2.new(0,12,0.5,-21)
+RestoreButton.AnchorPoint = Vector2.new(0,0.5)
+RestoreButton.Position = UDim2.new(0,12,0.5,0)
 RestoreButton.Visible = false
 RestoreButton.TextColor3 = CYAN
+RestoreButton.ZIndex = 100
+
+local minimized = false
+local alertPulse = false
+
+local function SetMinimized(state)
+
+    minimized = state
+
+    Main.Visible = not state
+    RestoreButton.Visible = state
+
+    if not state then
+
+        alertPulse = false
+
+        RestoreButton.BackgroundColor3 = PANEL_LIGHT
+        RestoreButton.Text = "ENTITY V23  +"
+        RestoreButton.TextColor3 = CYAN
+    end
+end
 
 Minimize.Activated:Connect(function()
-
-    Main.Visible = false
-    RestoreButton.Visible = true
+    SetMinimized(true)
 end)
 
 RestoreButton.Activated:Connect(function()
-
-    Main.Visible = true
-    RestoreButton.Visible = false
+    SetMinimized(false)
 end)
+
+--========================================================
+-- HAPTIC SYSTEM
+--========================================================
+
+local HapticEffect = nil
+
+local function SetupHaptics()
+
+    local success,effect = pcall(function()
+
+        local newEffect = Instance.new("HapticEffect")
+
+        newEffect.Type = Enum.HapticEffectType.UIClick
+        newEffect.Looped = false
+        newEffect.Parent = workspace
+
+        return newEffect
+    end)
+
+    if success then
+        HapticEffect = effect
+    end
+end
+
+SetupHaptics()
+
+local function Vibrate()
+
+    if HapticEffect then
+
+        pcall(function()
+            HapticEffect:Play()
+        end)
+    end
+
+    -- Legacy fallback, only if supported.
+
+    pcall(function()
+
+        if HapticService:IsVibrationSupported(
+            Enum.UserInputType.Touch
+        ) then
+
+            HapticService:SetMotor(
+                Enum.UserInputType.Touch,
+                Enum.VibrationMotor.Large,
+                1
+            )
+
+            task.delay(0.15,function()
+
+                pcall(function()
+
+                    HapticService:SetMotor(
+                        Enum.UserInputType.Touch,
+                        Enum.VibrationMotor.Large,
+                        0
+                    )
+                end)
+            end)
+        end
+    end)
+end
+
+local function NewEntityAlert()
+
+    if not minimized then
+        return
+    end
+
+    alertPulse = true
+
+    RestoreButton.Text = "! ENTITY DETECTED !"
+    RestoreButton.TextColor3 = WHITE
+    RestoreButton.BackgroundColor3 = RED
+
+    TweenService:Create(
+        RestoreButton,
+        TweenInfo.new(
+            0.25,
+            Enum.EasingStyle.Sine,
+            Enum.EasingDirection.InOut,
+            3,
+            true
+        ),
+        {
+            BackgroundColor3 = Color3.fromRGB(150,0,0)
+        }
+    ):Play()
+
+    Vibrate()
+end
 
 --========================================================
 -- MODE SELECTOR
@@ -663,8 +899,8 @@ end)
 
 local ModePanel = Instance.new("Frame")
 
-ModePanel.Position = UDim2.fromOffset(12,62)
-ModePanel.Size = UDim2.fromOffset(676,48)
+ModePanel.Position = UDim2.fromOffset(12,58)
+ModePanel.Size = UDim2.fromOffset(676,44)
 ModePanel.BackgroundColor3 = PANEL
 ModePanel.BorderSizePixel = 0
 ModePanel.Parent = Main
@@ -675,26 +911,26 @@ Stroke(ModePanel,Color3.fromRGB(65,45,130),1)
 local PlayerModeButton = NewButton(
     ModePanel,
     "PLAYER MODE",
-    UDim2.fromOffset(180,34)
+    UDim2.fromOffset(180,32)
 )
 
-PlayerModeButton.Position = UDim2.fromOffset(10,7)
+PlayerModeButton.Position = UDim2.fromOffset(10,6)
 
 local RoomModeButton = NewButton(
     ModePanel,
     "CURRENT ROOM MODE",
-    UDim2.fromOffset(200,34)
+    UDim2.fromOffset(200,32)
 )
 
-RoomModeButton.Position = UDim2.fromOffset(200,7)
+RoomModeButton.Position = UDim2.fromOffset(200,6)
 
 local TeleportButton = NewButton(
     ModePanel,
     "TELEPORT TO ROOM",
-    UDim2.fromOffset(245,34)
+    UDim2.fromOffset(245,32)
 )
 
-TeleportButton.Position = UDim2.fromOffset(410,7)
+TeleportButton.Position = UDim2.fromOffset(410,6)
 TeleportButton.BackgroundColor3 = Color3.fromRGB(45,20,105)
 TeleportButton.TextColor3 = CYAN
 
@@ -739,6 +975,90 @@ end)
 UpdateModeButtons()
 
 --========================================================
+-- ZOOM PANEL
+--========================================================
+
+local ZoomPanel = Instance.new("Frame")
+
+ZoomPanel.Position = UDim2.fromOffset(12,108)
+ZoomPanel.Size = UDim2.fromOffset(676,40)
+ZoomPanel.BackgroundColor3 = Color3.fromRGB(12,7,38)
+ZoomPanel.BorderSizePixel = 0
+ZoomPanel.Parent = Main
+
+Corner(ZoomPanel,9)
+Stroke(ZoomPanel,Color3.fromRGB(65,45,130),1)
+
+local ZoomTitle = NewLabel(
+    ZoomPanel,
+    "RADAR ZOOM:",
+    11,
+    WHITE,
+    Enum.Font.GothamBold
+)
+
+ZoomTitle.Position = UDim2.fromOffset(10,0)
+ZoomTitle.Size = UDim2.fromOffset(100,40)
+ZoomTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local ZoomButtons = {}
+
+local function UpdateZoomButtons()
+
+    for index,button in ipairs(ZoomButtons) do
+
+        if index == CurrentZoomIndex then
+
+            button.BackgroundColor3 =
+                Color3.fromRGB(0,100,130)
+
+            button.TextColor3 = CYAN
+
+        else
+
+            button.BackgroundColor3 = PANEL_LIGHT
+            button.TextColor3 = WHITE
+        end
+    end
+end
+
+local function SetZoom(index)
+
+    if not ZOOM_LEVELS[index] then
+        return
+    end
+
+    CurrentZoomIndex = index
+
+    RADAR_DISPLAY_DISTANCE =
+        ZOOM_LEVELS[index].Distance
+
+    UpdateZoomButtons()
+end
+
+for index,zoom in ipairs(ZOOM_LEVELS) do
+
+    local button = NewButton(
+        ZoomPanel,
+        zoom.Name,
+        UDim2.fromOffset(125,28)
+    )
+
+    button.Position = UDim2.fromOffset(
+        110 + (index-1)*137,
+        6
+    )
+
+    button.Activated:Connect(function()
+        SetZoom(index)
+    end)
+
+    table.insert(ZoomButtons,button)
+end
+
+UpdateZoomButtons()
+
+--========================================================
 -- TELEPORT
 --========================================================
 
@@ -751,6 +1071,7 @@ local function TeleportToCurrentRoom()
         TeleportButton.Text = "ROOM NOT FOUND"
 
         task.delay(1.5,function()
+
             TeleportButton.Text = "TELEPORT TO ROOM"
         end)
 
@@ -763,20 +1084,27 @@ local function TeleportToCurrentRoom()
         return
     end
 
-    local root = character:FindFirstChild("HumanoidRootPart")
+    local root = character:FindFirstChild(
+        "HumanoidRootPart"
+    )
 
     if not root then
         return
     end
 
-    -- The destination is above the room center.
-    -- PivotTo moves the character as a whole.
+    local destination =
+        CurrentRoomCenter + Vector3.new(0,5,0)
 
-    local destination = CurrentRoomCenter + Vector3.new(0,5,0)
+    local success = pcall(function()
 
-    character:PivotTo(CFrame.new(destination))
+        character:PivotTo(
+            CFrame.new(destination)
+        )
+    end)
 
-    TeleportButton.Text = "TELEPORTED!"
+    TeleportButton.Text = success
+        and "TELEPORTED!"
+        or "TELEPORT FAILED"
 
     task.delay(1.5,function()
 
@@ -784,7 +1112,9 @@ local function TeleportToCurrentRoom()
     end)
 end
 
-TeleportButton.Activated:Connect(TeleportToCurrentRoom)
+TeleportButton.Activated:Connect(
+    TeleportToCurrentRoom
+)
 
 --========================================================
 -- STATUS PANEL
@@ -792,8 +1122,8 @@ TeleportButton.Activated:Connect(TeleportToCurrentRoom)
 
 local Status = Instance.new("Frame")
 
-Status.Position = UDim2.fromOffset(12,120)
-Status.Size = UDim2.fromOffset(676,35)
+Status.Position = UDim2.fromOffset(12,156)
+Status.Size = UDim2.fromOffset(676,34)
 Status.BackgroundColor3 = Color3.fromRGB(12,7,38)
 Status.BorderSizePixel = 0
 Status.Parent = Main
@@ -809,7 +1139,7 @@ local ModeStatus = NewLabel(
 )
 
 ModeStatus.Position = UDim2.fromOffset(10,0)
-ModeStatus.Size = UDim2.fromOffset(220,35)
+ModeStatus.Size = UDim2.fromOffset(160,34)
 ModeStatus.TextXAlignment = Enum.TextXAlignment.Left
 
 local RoomStatus = NewLabel(
@@ -820,8 +1150,8 @@ local RoomStatus = NewLabel(
     Enum.Font.GothamBold
 )
 
-RoomStatus.Position = UDim2.fromOffset(235,0)
-RoomStatus.Size = UDim2.fromOffset(250,35)
+RoomStatus.Position = UDim2.fromOffset(175,0)
+RoomStatus.Size = UDim2.fromOffset(330,34)
 RoomStatus.TextXAlignment = Enum.TextXAlignment.Left
 
 local FPSLabel = NewLabel(
@@ -833,7 +1163,7 @@ local FPSLabel = NewLabel(
 )
 
 FPSLabel.Position = UDim2.new(1,-75,0,0)
-FPSLabel.Size = UDim2.fromOffset(65,35)
+FPSLabel.Size = UDim2.fromOffset(65,34)
 
 --========================================================
 -- ENTITY LIST PANEL
@@ -841,8 +1171,8 @@ FPSLabel.Size = UDim2.fromOffset(65,35)
 
 local ActivePanel = Instance.new("Frame")
 
-ActivePanel.Position = UDim2.fromOffset(12,165)
-ActivePanel.Size = UDim2.fromOffset(205,265)
+ActivePanel.Position = UDim2.fromOffset(12,200)
+ActivePanel.Size = UDim2.fromOffset(205,285)
 ActivePanel.BackgroundColor3 = PANEL
 ActivePanel.BorderSizePixel = 0
 ActivePanel.Parent = Main
@@ -897,8 +1227,8 @@ EntityLayout.Parent = EntityList
 
 local RadarPanel = Instance.new("Frame")
 
-RadarPanel.Position = UDim2.fromOffset(227,165)
-RadarPanel.Size = UDim2.fromOffset(461,265)
+RadarPanel.Position = UDim2.fromOffset(227,200)
+RadarPanel.Size = UDim2.fromOffset(461,285)
 RadarPanel.BackgroundColor3 = Color3.fromRGB(9,5,35)
 RadarPanel.BorderSizePixel = 0
 RadarPanel.ClipsDescendants = true
@@ -909,7 +1239,7 @@ Stroke(RadarPanel,Color3.fromRGB(65,45,130),1)
 
 local RadarTitle = NewLabel(
     RadarPanel,
-    "LINEAR RADAR  |  100,000 STUDS",
+    "LINEAR RADAR | 100,000 STUDS",
     12,
     WHITE,
     Enum.Font.GothamBold
@@ -967,7 +1297,12 @@ YouDot.ZIndex = 8
 YouDot.Parent = RadarPanel
 
 Corner(YouDot,20)
-Stroke(YouDot,CYAN,2)
+
+local YouStroke = Stroke(
+    YouDot,
+    CYAN,
+    2
+)
 
 local YouText = NewLabel(
     RadarPanel,
@@ -993,7 +1328,7 @@ local Footer = NewLabel(
     Enum.Font.GothamBold
 )
 
-Footer.Position = UDim2.fromOffset(10,220)
+Footer.Position = UDim2.fromOffset(10,240)
 Footer.Size = UDim2.new(1,-20,0,20)
 Footer.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -1092,7 +1427,7 @@ local function CreateListRow()
 end
 
 --========================================================
--- V22 TRUE LINEAR RADAR
+-- LINEAR RADAR POSITION
 --========================================================
 
 local function CalculateRadarPosition(
@@ -1102,13 +1437,125 @@ local function CalculateRadarPosition(
 )
 
     local normalized = math.clamp(
-        math.max(0,distance) / RADAR_DISPLAY_DISTANCE,
+        math.max(0,distance)
+            / RADAR_DISPLAY_DISTANCE,
         0,
         1
     )
 
     return youX - normalized * leftRange
 end
+
+--========================================================
+-- ENTITY CACHE
+--========================================================
+
+local EntityCache = {}
+local NameConnections = {}
+
+local function RemoveEntity(object)
+
+    EntityCache[object] = nil
+
+    PreviousPositions[object] = nil
+    LastSpeedUpdate[object] = nil
+
+    if NameConnections[object] then
+
+        NameConnections[object]:Disconnect()
+        NameConnections[object] = nil
+    end
+end
+
+local function RegisterObject(object,notify)
+
+    if not (
+        object:IsA("Model")
+        or object:IsA("BasePart")
+    ) then
+        return
+    end
+
+    if not IsEntityName(object.Name) then
+
+        if EntityCache[object] then
+            RemoveEntity(object)
+        end
+
+        return
+    end
+
+    if EntityCache[object] then
+
+        EntityCache[object].Name = object.Name
+        return
+    end
+
+    EntityCache[object] = {
+        Name = object.Name,
+        LastSampleTime = nil
+    }
+
+    if notify then
+        NewEntityAlert()
+    end
+
+    NameConnections[object] =
+        object:GetPropertyChangedSignal("Name"):Connect(
+            function()
+
+                if not object.Parent then
+                    RemoveEntity(object)
+                    return
+                end
+
+                if IsEntityName(object.Name) then
+
+                    if not EntityCache[object] then
+
+                        RegisterObject(object,true)
+
+                    else
+
+                        EntityCache[object].Name =
+                            object.Name
+                    end
+
+                else
+
+                    RemoveEntity(object)
+                end
+            end
+        )
+end
+
+local function RegisterWithAncestors(object,notify)
+
+    local current = object
+
+    while current and current ~= workspace do
+
+        RegisterObject(current,notify)
+
+        current = current.Parent
+    end
+end
+
+-- Initial scan: no alerts for entities already present.
+
+for _,object in ipairs(workspace:GetDescendants()) do
+    RegisterObject(object,false)
+end
+
+workspace.DescendantAdded:Connect(function(object)
+
+    RegisterWithAncestors(object,true)
+end)
+
+workspace.DescendantRemoving:Connect(function(object)
+
+    RemoveEntity(object)
+end)
 
 --========================================================
 -- UPDATE SYSTEM
@@ -1122,6 +1569,10 @@ local fpsFrames = 0
 RefreshRoom()
 
 RunService.RenderStepped:Connect(function(dt)
+
+    if not Gui.Parent then
+        return
+    end
 
     local character = Player.Character
 
@@ -1139,7 +1590,8 @@ RunService.RenderStepped:Connect(function(dt)
 
     local currentTime = os.clock()
 
-    local updateSpeed = speedTimer >= SPEED_REFRESH
+    local updateSpeed =
+        speedTimer >= SPEED_REFRESH
 
     if updateSpeed then
         speedTimer = 0
@@ -1175,7 +1627,10 @@ RunService.RenderStepped:Connect(function(dt)
             referencePosition = CurrentRoomCenter
 
             referenceName = "ROOM " ..
-                string.format("%03d",CurrentRoomNumber)
+                string.format(
+                    "%03d",
+                    CurrentRoomNumber
+                )
 
         else
 
@@ -1200,10 +1655,22 @@ RunService.RenderStepped:Connect(function(dt)
     ModeStatus.Text = "MODE: " .. CurrentMode
 
     RoomStatus.Text = CurrentRoom
-        and ("CURRENT ROOM: " .. CurrentRoom.Name)
+        and (
+            "CURRENT ROOM: " .. CurrentRoom.Name
+        )
         or "CURRENT ROOM: NOT FOUND"
 
     Footer.Text = "REFERENCE: " .. referenceName
+
+    --====================================================
+    -- ZOOM DISPLAY
+    --====================================================
+
+    RadarTitle.Text = string.format(
+        "LINEAR RADAR | %s | %s STUDS",
+        ZOOM_LEVELS[CurrentZoomIndex].Name,
+        tostring(RADAR_DISPLAY_DISTANCE)
+    )
 
     --====================================================
     -- ENTITY SCANNING
@@ -1216,28 +1683,29 @@ RunService.RenderStepped:Connect(function(dt)
 
         if not object.Parent then
 
-            EntityCache[object] = nil
-            PreviousPositions[object] = nil
-            LastSpeedUpdate[object] = nil
+            RemoveEntity(object)
 
             continue
         end
 
-        local entityPosition = GetEntityPosition(object)
+        local entityPosition =
+            GetEntityPosition(object)
 
         if entityPosition then
 
             local distance =
                 (entityPosition - referencePosition).Magnitude
 
-            local speed = LastSpeedUpdate[object] or 0
-
-            -- REAL ENTITY SPEED
+            local speed =
+                LastSpeedUpdate[object] or 0
 
             if updateSpeed then
 
-                local previous = PreviousPositions[object]
-                local previousTime = entity.LastSampleTime
+                local previous =
+                    PreviousPositions[object]
+
+                local previousTime =
+                    entity.LastSampleTime
 
                 if previous and previousTime then
 
@@ -1251,8 +1719,11 @@ RunService.RenderStepped:Connect(function(dt)
                         / elapsed
                 end
 
-                PreviousPositions[object] = entityPosition
-                entity.LastSampleTime = currentTime
+                PreviousPositions[object] =
+                    entityPosition
+
+                entity.LastSampleTime =
+                    currentTime
 
                 LastSpeedUpdate[object] = speed
             end
@@ -1274,6 +1745,7 @@ RunService.RenderStepped:Connect(function(dt)
     --====================================================
 
     table.sort(active,function(a,b)
+
         return a.Distance < b.Distance
     end)
 
@@ -1288,7 +1760,10 @@ RunService.RenderStepped:Connect(function(dt)
     local youX = panelWidth - 28
     local minX = 42
 
-    local leftRange = math.max(1,youX-minX)
+    local leftRange = math.max(
+        1,
+        youX - minX
+    )
 
     TrackLine.Position = UDim2.fromOffset(
         10,
@@ -1296,7 +1771,7 @@ RunService.RenderStepped:Connect(function(dt)
     )
 
     TrackLine.Size = UDim2.fromOffset(
-        youX-10,
+        youX - 10,
         3
     )
 
@@ -1323,18 +1798,25 @@ RunService.RenderStepped:Connect(function(dt)
         currentObjects[object] = true
 
         if not RadarMarkers[object] then
-            RadarMarkers[object] = CreateMarker()
+
+            RadarMarkers[object] =
+                CreateMarker()
         end
 
         if not ListRows[object] then
-            ListRows[object] = CreateListRow()
+
+            ListRows[object] =
+                CreateListRow()
         end
 
         local marker = RadarMarkers[object]
         local row = ListRows[object]
 
-        local normalizedName = NormalizeName(entity.Name)
-        local color = GetColor(entity.Name)
+        local normalizedName =
+            NormalizeName(entity.Name)
+
+        local color =
+            GetColor(entity.Name)
 
         local markerX = CalculateRadarPosition(
             entity.Distance,
@@ -1342,13 +1824,20 @@ RunService.RenderStepped:Connect(function(dt)
             leftRange
         )
 
-        markerX = math.clamp(markerX,minX,youX)
+        markerX = math.clamp(
+            markerX,
+            minX,
+            youX
+        )
 
-        local lane = ((index-1) % #laneOffsets)+1
-        local markerY = 94 + laneOffsets[lane]
+        local lane =
+            ((index-1) % #laneOffsets) + 1
+
+        local markerY =
+            94 + laneOffsets[lane]
 
         marker.Frame.Position = UDim2.fromOffset(
-            markerX-35,
+            markerX - 35,
             markerY
         )
 
@@ -1362,13 +1851,18 @@ RunService.RenderStepped:Connect(function(dt)
 
         elseif normalizedName == "u60" then
 
-            marker.Stroke.Color = Color3.fromRGB(90,90,90)
+            marker.Stroke.Color =
+                Color3.fromRGB(90,90,90)
+
             marker.Stroke.Thickness = 1
 
         else
 
-            marker.Stroke.Color = entity.IsNear and CYAN or WHITE
-            marker.Stroke.Thickness = entity.IsNear and 2 or 1
+            marker.Stroke.Color =
+                entity.IsNear and CYAN or WHITE
+
+            marker.Stroke.Thickness =
+                entity.IsNear and 2 or 1
         end
 
         marker.Distance.Text = string.format(
@@ -1401,6 +1895,7 @@ RunService.RenderStepped:Connect(function(dt)
             marker.Frame:Destroy()
 
             RadarMarkers[object] = nil
+
             PreviousPositions[object] = nil
             LastSpeedUpdate[object] = nil
         end
@@ -1430,9 +1925,10 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V22 LOADED | " ..
+    "ENTITY TRACKER V23 LOADED | " ..
     "DUAL RADAR | " ..
-    "PLAYER MODE | " ..
-    "CURRENT ROOM MODE | " ..
-    "LINEAR 100K RADAR"
+    "LINEAR ZOOM | " ..
+    "MOBILE UI FIX | " ..
+    "MINIMIZE ALERT | " ..
+    "ROOM MODE"
 )
