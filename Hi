@@ -1,10 +1,11 @@
 --========================================================
--- ENTITY TRACKER V30 - ULTIMATE EDITION
+-- ENTITY TRACKER V31 - ULTIMATE EDITION
 -- MOBILE + PC MANUAL LAYOUT
 -- DUAL RADAR + LINEAR ZOOM
--- PLAYER MODE + CURRENT ROOM MODE
+-- PLAYER MODE + HIGHEST ROOM MODE
 -- MOBILE HAPTICS + MINIMIZE ALERT
 -- UNIVERSAL ROOM DETECTION
+-- HIGHEST ROOM NUMBER DETECTION
 --========================================================
 
 --========================================================
@@ -24,7 +25,7 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local VERSION = "V30"
+local VERSION = "V31"
 
 local PROXIMITY_DISTANCE = 150
 local SPEED_REFRESH = 0.1
@@ -177,6 +178,7 @@ local COLORS = {
 --========================================================
 
 local function NormalizeName(name)
+
     return string.lower(name):gsub("[%s%-%_]","")
 end
 
@@ -300,7 +302,7 @@ local function GetColor(name)
 end
 
 --========================================================
--- UNIVERSAL ROOM SYSTEM V30
+-- UNIVERSAL ROOM SYSTEM V31
 --========================================================
 
 local ROOM_FOLDER = nil
@@ -309,18 +311,25 @@ local CurrentRoom = nil
 local CurrentRoomNumber = -1
 local CurrentRoomCenter = nil
 
--- Procura GeneratedRooms em qualquer lugar de Workspace.
+--========================================================
+-- FIND GENERATEDROOMS
+--========================================================
 
 local function FindRoomFolder()
 
-    local folder = workspace:FindFirstChild(
+    -- Primeiro tenta encontrar diretamente em Workspace.
+
+    local direct = workspace:FindFirstChild(
         ROOM_FOLDER_NAME
     )
 
-    if folder then
-        ROOM_FOLDER = folder
-        return folder
+    if direct then
+
+        ROOM_FOLDER = direct
+        return direct
     end
+
+    -- Depois procura em todos os descendentes.
 
     for _,object in ipairs(workspace:GetDescendants()) do
 
@@ -336,7 +345,9 @@ local function FindRoomFolder()
     return nil
 end
 
--- Coleta peças de qualquer tipo de objeto.
+--========================================================
+-- GET OBJECT PARTS
+--========================================================
 
 local function GetObjectParts(object)
 
@@ -356,7 +367,9 @@ local function GetObjectParts(object)
     return parts
 end
 
--- Calcula os limites da sala usando todas as peças.
+--========================================================
+-- GET OBJECT BOUNDS
+--========================================================
 
 local function GetObjectBounds(object)
 
@@ -419,24 +432,21 @@ local function GetObjectBounds(object)
     }
 end
 
--- Verifica se o jogador está dentro dos limites.
-
-local function IsInsideBounds(position,bounds)
-
-    return position.X >= bounds.Min.X
-        and position.X <= bounds.Max.X
-        and position.Y >= bounds.Min.Y
-        and position.Y <= bounds.Max.Y
-        and position.Z >= bounds.Min.Z
-        and position.Z <= bounds.Max.Z
-end
-
--- Obtém o número da sala.
+--========================================================
+-- ROOM NUMBER PARSER
+--========================================================
 
 local function GetRoomNumber(object)
 
+    -- Aceita:
+    -- Room 1
+    -- Room 25
+    -- Room 378
+    -- Room 3458
+    -- Também aceita espaços extras.
+
     local number = object.Name:match(
-        "^Room%s+(%d+)$"
+        "^%s*[Rr][Oo][Oo][Mm]%s+(%d+)%s*$"
     )
 
     if not number then
@@ -446,7 +456,9 @@ local function GetRoomNumber(object)
     return tonumber(number)
 end
 
--- Detecta a sala atual.
+--========================================================
+-- GET HIGHEST NUMBERED ROOM
+--========================================================
 
 local function GetCurrentRoom()
 
@@ -457,63 +469,83 @@ local function GetCurrentRoom()
     end
 
     if not folder then
+
+        warn("[TRACKER V31] GeneratedRooms não encontrada!")
+
         return nil,nil,nil
     end
 
-    local character = Player.Character
+    local highestNumber = -1
+    local highestRoom = nil
+    local highestCenter = nil
 
-    local root = character
-        and character:FindFirstChild("HumanoidRootPart")
+    local roomsFound = 0
+    local roomsWithParts = 0
 
-    if not root then
-        return nil,nil,nil
-    end
+    -- Verifica a própria pasta e todos os descendentes.
 
-    local playerPosition = root.Position
+    local objects = folder:GetDescendants()
 
-    local bestRoom = nil
-    local bestNumber = nil
-    local bestCenter = nil
+    table.insert(objects,folder)
 
-    local bestDistance = math.huge
-
-    -- Procura todos os objetos chamados Room NNN.
-
-    for _,object in ipairs(folder:GetDescendants()) do
+    for _,object in ipairs(objects) do
 
         local number = GetRoomNumber(object)
 
         if number then
 
-            local center,bounds = GetObjectBounds(object)
+            roomsFound += 1
 
-            if center and bounds then
+            -- Só aceita uma sala que tenha peças físicas.
 
-                local distance =
-                    (playerPosition-center).Magnitude
+            local center = GetObjectBounds(object)
 
-                -- Prioridade: sala que contém o jogador.
+            if center then
 
-                if IsInsideBounds(playerPosition,bounds) then
+                roomsWithParts += 1
 
-                    return object,number,center
-                end
+                -- Compara o número da sala.
+                -- Não utiliza a posição do jogador.
+                -- Não seleciona a primeira sala encontrada.
 
-                -- Alternativa: sala mais próxima.
+                if number > highestNumber then
 
-                if distance < bestDistance then
-
-                    bestDistance = distance
-                    bestRoom = object
-                    bestNumber = number
-                    bestCenter = center
+                    highestNumber = number
+                    highestRoom = object
+                    highestCenter = center
                 end
             end
         end
     end
 
-    return bestRoom,bestNumber,bestCenter
+    if not highestRoom then
+
+        warn(
+            "[TRACKER V31] Nenhuma sala válida encontrada!",
+            "Salas identificadas:",
+            roomsFound,
+            "Salas com peças:",
+            roomsWithParts
+        )
+
+        return nil,nil,nil
+    end
+
+    print(
+        "[TRACKER V31] MAIOR SALA:",
+        highestRoom.Name,
+        "| Número:",
+        highestNumber,
+        "| Caminho:",
+        highestRoom:GetFullName()
+    )
+
+    return highestRoom,highestNumber,highestCenter
 end
+
+--========================================================
+-- REFRESH ROOM
+--========================================================
 
 local function RefreshRoom()
 
@@ -557,7 +589,7 @@ end
 --========================================================
 
 local oldGui = PlayerGui:FindFirstChild(
-    "EntityTrackerV30"
+    "EntityTrackerV31"
 )
 
 if oldGui then
@@ -570,7 +602,7 @@ end
 
 local Gui = Instance.new("ScreenGui")
 
-Gui.Name = "EntityTrackerV30"
+Gui.Name = "EntityTrackerV31"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -864,7 +896,7 @@ end)
 
 local RestoreButton = NewButton(
     Gui,
-    "ENTITY V30  +",
+    "ENTITY V31  +",
     UDim2.fromOffset(145,46)
 )
 
@@ -886,7 +918,7 @@ local function SetMinimized(state)
     if not state then
 
         RestoreButton.BackgroundColor3 = PANEL_LIGHT
-        RestoreButton.Text = "ENTITY V30  +"
+        RestoreButton.Text = "ENTITY V31  +"
         RestoreButton.TextColor3 = CYAN
     end
 end
@@ -984,7 +1016,7 @@ PlayerModeButton.Position = UDim2.fromOffset(10,6)
 
 local RoomModeButton = NewButton(
     ModePanel,
-    "CURRENT ROOM MODE",
+    "HIGHEST ROOM MODE",
     UDim2.fromOffset(200,32)
 )
 
@@ -992,7 +1024,7 @@ RoomModeButton.Position = UDim2.fromOffset(200,6)
 
 local TeleportButton = NewButton(
     ModePanel,
-    "TELEPORT TO ROOM",
+    "TELEPORT TO HIGHEST ROOM",
     UDim2.fromOffset(245,32)
 )
 
@@ -1137,7 +1169,7 @@ local function TeleportToCurrentRoom()
         TeleportButton.Text = "ROOM NOT FOUND"
 
         task.delay(1.5,function()
-            TeleportButton.Text = "TELEPORT TO ROOM"
+            TeleportButton.Text = "TELEPORT TO HIGHEST ROOM"
         end)
 
         return
@@ -1172,7 +1204,7 @@ local function TeleportToCurrentRoom()
         or "TELEPORT FAILED"
 
     task.delay(1.5,function()
-        TeleportButton.Text = "TELEPORT TO ROOM"
+        TeleportButton.Text = "TELEPORT TO HIGHEST ROOM"
     end)
 end
 
@@ -1208,7 +1240,7 @@ ModeStatus.TextXAlignment = Enum.TextXAlignment.Left
 
 local RoomStatus = NewLabel(
     Status,
-    "CURRENT ROOM: UNKNOWN",
+    "HIGHEST ROOM: UNKNOWN",
     11,
     WHITE,
     Enum.Font.GothamBold
@@ -1705,10 +1737,7 @@ updateConnection = RunService.RenderStepped:Connect(function(dt)
 
             referencePosition = CurrentRoomCenter
 
-            referenceName = "ROOM "..string.format(
-                "%03d",
-                CurrentRoomNumber
-            )
+            referenceName = CurrentRoom.Name
 
         else
 
@@ -1733,8 +1762,8 @@ updateConnection = RunService.RenderStepped:Connect(function(dt)
     ModeStatus.Text = "MODE: "..CurrentMode
 
     RoomStatus.Text = CurrentRoom
-        and ("CURRENT ROOM: "..CurrentRoom.Name)
-        or "CURRENT ROOM: NOT FOUND"
+        and ("HIGHEST ROOM: "..CurrentRoom.Name)
+        or "HIGHEST ROOM: NOT FOUND"
 
     Footer.Text = "REFERENCE: "..referenceName
 
@@ -1983,8 +2012,9 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V30 LOADED | "
-    .."UNIVERSAL ROOM DETECTION | "
+    "ENTITY TRACKER V31 LOADED | "
+    .."HIGHEST ROOM DETECTION | "
+    .."UNIVERSAL ROOM SYSTEM | "
     .."DUAL RADAR | "
     .."LINEAR ZOOM | "
     .."MOBILE / PC LAYOUT | "
