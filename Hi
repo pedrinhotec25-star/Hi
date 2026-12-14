@@ -1,12 +1,12 @@
 --========================================================
--- ENTITY TRACKER V32 - ULTIMATE EDITION
+-- ENTITY TRACKER V33 - FINAL EDITION
 -- MOBILE + PC MANUAL LAYOUT
 -- DUAL RADAR + LINEAR ZOOM
 -- PLAYER MODE + HIGHEST ROOM MODE
 -- MOBILE HAPTICS + MINIMIZE ALERT
 -- UNIVERSAL ROOM DETECTION
 -- HIGHEST ROOM NUMBER DETECTION
--- TELEPORT Y+2 FIX
+-- GLOBAL TELEPORT Y = 116 STUDS
 --========================================================
 
 --========================================================
@@ -26,7 +26,9 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local VERSION = "V32"
+local VERSION = "V33"
+
+local TELEPORT_GLOBAL_Y = 116
 
 local PROXIMITY_DISTANCE = 150
 local SPEED_REFRESH = 0.1
@@ -179,7 +181,6 @@ local COLORS = {
 --========================================================
 
 local function NormalizeName(name)
-
     return string.lower(name):gsub("[%s%-%_]","")
 end
 
@@ -303,7 +304,7 @@ local function GetColor(name)
 end
 
 --========================================================
--- UNIVERSAL ROOM SYSTEM V32
+-- UNIVERSAL ROOM SYSTEM V33
 --========================================================
 
 local ROOM_FOLDER = nil
@@ -460,7 +461,7 @@ local function GetCurrentRoom()
 
     if not folder then
 
-        warn("[TRACKER V32] GeneratedRooms não encontrada!")
+        warn("[TRACKER V33] GeneratedRooms não encontrada!")
 
         return nil,nil,nil
     end
@@ -503,7 +504,7 @@ local function GetCurrentRoom()
     if not highestRoom then
 
         warn(
-            "[TRACKER V32] Nenhuma sala válida encontrada!",
+            "[TRACKER V33] Nenhuma sala válida encontrada!",
             "Salas identificadas:",
             roomsFound,
             "Salas com peças:",
@@ -514,7 +515,7 @@ local function GetCurrentRoom()
     end
 
     print(
-        "[TRACKER V32] MAIOR SALA:",
+        "[TRACKER V33] MAIOR SALA:",
         highestRoom.Name,
         "| Número:",
         highestNumber,
@@ -571,7 +572,7 @@ end
 --========================================================
 
 local oldGui = PlayerGui:FindFirstChild(
-    "EntityTrackerV32"
+    "EntityTrackerV33"
 )
 
 if oldGui then
@@ -584,7 +585,7 @@ end
 
 local Gui = Instance.new("ScreenGui")
 
-Gui.Name = "EntityTrackerV32"
+Gui.Name = "EntityTrackerV33"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -752,7 +753,7 @@ Title.TextXAlignment = Enum.TextXAlignment.Left
 
 local Subtitle = NewLabel(
     Header,
-    VERSION.." | ULTIMATE EDITION",
+    VERSION.." | FINAL EDITION",
     10,
     Color3.fromRGB(170,160,220),
     Enum.Font.GothamBold
@@ -878,7 +879,7 @@ end)
 
 local RestoreButton = NewButton(
     Gui,
-    "ENTITY V32  +",
+    "ENTITY V33  +",
     UDim2.fromOffset(145,46)
 )
 
@@ -900,7 +901,7 @@ local function SetMinimized(state)
     if not state then
 
         RestoreButton.BackgroundColor3 = PANEL_LIGHT
-        RestoreButton.Text = "ENTITY V32  +"
+        RestoreButton.Text = "ENTITY V33  +"
         RestoreButton.TextColor3 = CYAN
     end
 end
@@ -1139,7 +1140,7 @@ end
 UpdateZoomButtons()
 
 --========================================================
--- TELEPORT V32 - Y+2
+-- TELEPORT V33 - GLOBAL Y = 116 STUDS
 --========================================================
 
 local function TeleportToCurrentRoom()
@@ -1171,12 +1172,18 @@ local function TeleportToCurrentRoom()
         return
     end
 
-    -- ALTERAÇÃO V32:
-    -- ANTES ERA Y+5.
-    -- AGORA É Y+2.
+    --====================================================
+    -- V33 GLOBAL TELEPORT
+    -- Y SEMPRE SERÁ 116 STUDS
+    -- NÃO DEPENDE DA ALTURA DA SALA
+    -- NÃO DEPENDE DA ALTURA DO JOGADOR
+    --====================================================
 
-    local destination =
-        CurrentRoomCenter + Vector3.new(0,2,0)
+    local destination = Vector3.new(
+        CurrentRoomCenter.X,
+        TELEPORT_GLOBAL_Y,
+        CurrentRoomCenter.Z
+    )
 
     local success = pcall(function()
 
@@ -1186,7 +1193,7 @@ local function TeleportToCurrentRoom()
     end)
 
     TeleportButton.Text = success
-        and "TELEPORTED!"
+        and "TELEPORTED TO Y=116!"
         or "TELEPORT FAILED"
 
     task.delay(1.5,function()
@@ -1998,7 +2005,7 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V32 LOADED | "
+    "ENTITY TRACKER V33 FINAL LOADED | "
     .."HIGHEST ROOM DETECTION | "
     .."UNIVERSAL ROOM SYSTEM | "
     .."DUAL RADAR | "
@@ -2006,5 +2013,5 @@ print(
     .."MOBILE / PC LAYOUT | "
     .."MINIMIZE ALERT | "
     .."ROOM MODE | "
-    .."TELEPORT Y+2"
+    .."GLOBAL TELEPORT Y=116 STUDS"
 )
