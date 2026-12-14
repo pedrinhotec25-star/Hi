@@ -1,10 +1,10 @@
 --========================================================
--- ENTITY TRACKER V24 - ULTIMATE EDITION
+-- ENTITY TRACKER V30 - ULTIMATE EDITION
 -- MOBILE + PC MANUAL LAYOUT
 -- DUAL RADAR + LINEAR ZOOM
 -- PLAYER MODE + CURRENT ROOM MODE
 -- MOBILE HAPTICS + MINIMIZE ALERT
--- ROOM DETECTION FIX
+-- UNIVERSAL ROOM DETECTION
 --========================================================
 
 --========================================================
@@ -24,13 +24,13 @@ local PlayerGui = Player:WaitForChild("PlayerGui")
 -- CONFIGURATION
 --========================================================
 
-local VERSION = "V24"
+local VERSION = "V30"
 
 local PROXIMITY_DISTANCE = 150
 local SPEED_REFRESH = 0.1
 local ROOM_REFRESH = 0.5
 
-local ROOM_FOLDER = workspace:WaitForChild("GeneratedRooms")
+local ROOM_FOLDER_NAME = "GeneratedRooms"
 
 local ZOOM_LEVELS = {
     {Name = "CLOSE", Distance = 150},
@@ -300,55 +300,219 @@ local function GetColor(name)
 end
 
 --========================================================
--- ROOM SYSTEM - GENERATEDROOMS
+-- UNIVERSAL ROOM SYSTEM V30
 --========================================================
+
+local ROOM_FOLDER = nil
 
 local CurrentRoom = nil
 local CurrentRoomNumber = -1
 local CurrentRoomCenter = nil
 
-local function GetCurrentRoom()
+-- Procura GeneratedRooms em qualquer lugar de Workspace.
 
-    local highestNumber = -1
-    local highestRoom = nil
+local function FindRoomFolder()
 
-    for _, room in ipairs(ROOM_FOLDER:GetChildren()) do
+    local folder = workspace:FindFirstChild(
+        ROOM_FOLDER_NAME
+    )
 
-        if room:IsA("Model") then
+    if folder then
+        ROOM_FOLDER = folder
+        return folder
+    end
 
-            -- Aceita somente Room seguido de 3 números.
-            -- Exemplos: Room 001, Room 025, Room 378.
+    for _,object in ipairs(workspace:GetDescendants()) do
 
-            local number = room.Name:match(
-                "^Room (%d%d%d)$"
-            )
+        if object.Name == ROOM_FOLDER_NAME then
 
-            if number then
+            ROOM_FOLDER = object
+            return object
+        end
+    end
 
-                number = tonumber(number)
+    ROOM_FOLDER = nil
 
-                if number and number > highestNumber then
+    return nil
+end
 
-                    highestNumber = number
-                    highestRoom = room
+-- Coleta peças de qualquer tipo de objeto.
+
+local function GetObjectParts(object)
+
+    local parts = {}
+
+    if object:IsA("BasePart") then
+        table.insert(parts,object)
+    end
+
+    for _,descendant in ipairs(object:GetDescendants()) do
+
+        if descendant:IsA("BasePart") then
+            table.insert(parts,descendant)
+        end
+    end
+
+    return parts
+end
+
+-- Calcula os limites da sala usando todas as peças.
+
+local function GetObjectBounds(object)
+
+    local parts = GetObjectParts(object)
+
+    if #parts == 0 then
+        return nil,nil
+    end
+
+    local minPoint = Vector3.new(
+        math.huge,
+        math.huge,
+        math.huge
+    )
+
+    local maxPoint = Vector3.new(
+        -math.huge,
+        -math.huge,
+        -math.huge
+    )
+
+    for _,part in ipairs(parts) do
+
+        local cf = part.CFrame
+        local half = part.Size/2
+
+        for x = -1,1,2 do
+            for y = -1,1,2 do
+                for z = -1,1,2 do
+
+                    local corner = cf:PointToWorldSpace(
+                        Vector3.new(
+                            half.X*x,
+                            half.Y*y,
+                            half.Z*z
+                        )
+                    )
+
+                    minPoint = Vector3.new(
+                        math.min(minPoint.X,corner.X),
+                        math.min(minPoint.Y,corner.Y),
+                        math.min(minPoint.Z,corner.Z)
+                    )
+
+                    maxPoint = Vector3.new(
+                        math.max(maxPoint.X,corner.X),
+                        math.max(maxPoint.Y,corner.Y),
+                        math.max(maxPoint.Z,corner.Z)
+                    )
                 end
             end
         end
     end
 
-    if not highestRoom then
+    local center = (minPoint+maxPoint)/2
+
+    return center,{
+        Min = minPoint,
+        Max = maxPoint
+    }
+end
+
+-- Verifica se o jogador está dentro dos limites.
+
+local function IsInsideBounds(position,bounds)
+
+    return position.X >= bounds.Min.X
+        and position.X <= bounds.Max.X
+        and position.Y >= bounds.Min.Y
+        and position.Y <= bounds.Max.Y
+        and position.Z >= bounds.Min.Z
+        and position.Z <= bounds.Max.Z
+end
+
+-- Obtém o número da sala.
+
+local function GetRoomNumber(object)
+
+    local number = object.Name:match(
+        "^Room%s+(%d+)$"
+    )
+
+    if not number then
+        return nil
+    end
+
+    return tonumber(number)
+end
+
+-- Detecta a sala atual.
+
+local function GetCurrentRoom()
+
+    local folder = ROOM_FOLDER
+
+    if not folder or not folder.Parent then
+        folder = FindRoomFolder()
+    end
+
+    if not folder then
         return nil,nil,nil
     end
 
-    local success, cf = pcall(function()
-        return highestRoom:GetBoundingBox()
-    end)
+    local character = Player.Character
 
-    if not success then
-        return highestRoom,highestNumber,nil
+    local root = character
+        and character:FindFirstChild("HumanoidRootPart")
+
+    if not root then
+        return nil,nil,nil
     end
 
-    return highestRoom,highestNumber,cf.Position
+    local playerPosition = root.Position
+
+    local bestRoom = nil
+    local bestNumber = nil
+    local bestCenter = nil
+
+    local bestDistance = math.huge
+
+    -- Procura todos os objetos chamados Room NNN.
+
+    for _,object in ipairs(folder:GetDescendants()) do
+
+        local number = GetRoomNumber(object)
+
+        if number then
+
+            local center,bounds = GetObjectBounds(object)
+
+            if center and bounds then
+
+                local distance =
+                    (playerPosition-center).Magnitude
+
+                -- Prioridade: sala que contém o jogador.
+
+                if IsInsideBounds(playerPosition,bounds) then
+
+                    return object,number,center
+                end
+
+                -- Alternativa: sala mais próxima.
+
+                if distance < bestDistance then
+
+                    bestDistance = distance
+                    bestRoom = object
+                    bestNumber = number
+                    bestCenter = center
+                end
+            end
+        end
+    end
+
+    return bestRoom,bestNumber,bestCenter
 end
 
 local function RefreshRoom()
@@ -392,7 +556,9 @@ end
 -- GUI CLEANUP
 --========================================================
 
-local oldGui = PlayerGui:FindFirstChild("EntityTrackerV24")
+local oldGui = PlayerGui:FindFirstChild(
+    "EntityTrackerV30"
+)
 
 if oldGui then
     oldGui:Destroy()
@@ -404,7 +570,7 @@ end
 
 local Gui = Instance.new("ScreenGui")
 
-Gui.Name = "EntityTrackerV24"
+Gui.Name = "EntityTrackerV30"
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -698,7 +864,7 @@ end)
 
 local RestoreButton = NewButton(
     Gui,
-    "ENTITY V24  +",
+    "ENTITY V30  +",
     UDim2.fromOffset(145,46)
 )
 
@@ -720,7 +886,7 @@ local function SetMinimized(state)
     if not state then
 
         RestoreButton.BackgroundColor3 = PANEL_LIGHT
-        RestoreButton.Text = "ENTITY V24  +"
+        RestoreButton.Text = "ENTITY V30  +"
         RestoreButton.TextColor3 = CYAN
     end
 end
@@ -1817,7 +1983,8 @@ end)
 --========================================================
 
 print(
-    "ENTITY TRACKER V24 LOADED | "
+    "ENTITY TRACKER V30 LOADED | "
+    .."UNIVERSAL ROOM DETECTION | "
     .."DUAL RADAR | "
     .."LINEAR ZOOM | "
     .."MOBILE / PC LAYOUT | "
