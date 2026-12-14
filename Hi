@@ -4,6 +4,7 @@
 -- DUAL RADAR + LINEAR ZOOM
 -- PLAYER MODE + CURRENT ROOM MODE
 -- MOBILE HAPTICS + MINIMIZE ALERT
+-- ROOM DETECTION FIX
 --========================================================
 
 --========================================================
@@ -299,7 +300,7 @@ local function GetColor(name)
 end
 
 --========================================================
--- ROOM SYSTEM
+-- ROOM SYSTEM - GENERATEDROOMS
 --========================================================
 
 local CurrentRoom = nil
@@ -308,19 +309,18 @@ local CurrentRoomCenter = nil
 
 local function GetCurrentRoom()
 
-    if not ROOM_FOLDER or not ROOM_FOLDER.Parent then
-        return nil,nil,nil
-    end
-
     local highestNumber = -1
     local highestRoom = nil
 
-    for _,room in ipairs(ROOM_FOLDER:GetChildren()) do
+    for _, room in ipairs(ROOM_FOLDER:GetChildren()) do
 
         if room:IsA("Model") then
 
+            -- Aceita somente Room seguido de 3 números.
+            -- Exemplos: Room 001, Room 025, Room 378.
+
             local number = room.Name:match(
-                "^Room%s+(%d+)$"
+                "^Room (%d%d%d)$"
             )
 
             if number then
@@ -340,12 +340,12 @@ local function GetCurrentRoom()
         return nil,nil,nil
     end
 
-    local success,cf = pcall(function()
+    local success, cf = pcall(function()
         return highestRoom:GetBoundingBox()
     end)
 
     if not success then
-        return nil,nil,nil
+        return highestRoom,highestNumber,nil
     end
 
     return highestRoom,highestNumber,cf.Position
@@ -1364,11 +1364,13 @@ local function RemoveEntity(object)
     end
 
     if RadarMarkers[object] then
+
         RadarMarkers[object].Frame:Destroy()
         RadarMarkers[object] = nil
     end
 
     if ListRows[object] then
+
         ListRows[object].Frame:Destroy()
         ListRows[object] = nil
     end
